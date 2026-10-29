@@ -78,7 +78,7 @@ fun AccountLedgerPane(
 ) {
     val app = LocalApp.current
     val core = app.core
-    val vm = rememberViewModel(accountId) { AccountLedgerViewModel(core.ledger, core.reconciliations, core.undo, accountId, initialMonth) }
+    val vm = rememberViewModel(accountId) { AccountLedgerViewModel(core.ledger, core.reconciliations, core.undo, core.preferences.amountSigns, accountId, initialMonth) }
     val state by vm.state.collectAsState()
     val message by vm.message.collectAsState()
     val scope = rememberCoroutineScope()

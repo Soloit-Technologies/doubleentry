@@ -95,7 +95,7 @@ fun AccountLedgerScreen(
     /** Opens the bank statement file the user picked for import into this account. */
     onImportStatement: (Uri) -> Unit,
 ) {
-    val vm = appViewModel { AccountLedgerViewModel(it.ledger, it.reconciliations, it.undo, route.accountId, YearMonth.of(route.year, route.month)) }
+    val vm = appViewModel { AccountLedgerViewModel(it.ledger, it.reconciliations, it.undo, it.preferences.amountSigns, route.accountId, YearMonth.of(route.year, route.month)) }
     val state by vm.state.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
     val deleted by vm.deleted.collectAsStateWithLifecycle()

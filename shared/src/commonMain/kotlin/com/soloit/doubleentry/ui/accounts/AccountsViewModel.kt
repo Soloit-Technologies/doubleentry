@@ -2,6 +2,7 @@ package com.soloit.doubleentry.ui.accounts
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.soloit.doubleentry.data.AmountSigns
 import com.soloit.doubleentry.data.LedgerRepository
 import com.soloit.doubleentry.data.ReconciliationRepository
 import com.soloit.doubleentry.domain.Account
@@ -45,6 +46,8 @@ data class AccountsUiState(
 class AccountsViewModel(
     private val ledger: LedgerRepository,
     reconciliations: ReconciliationRepository,
+    /** How balances are signed, as on the account screen; net worth, income and spending don't depend on it. */
+    signs: StateFlow<AmountSigns>,
     startupComplete: StateFlow<Boolean>,
 ) : ViewModel() {
     private val month = MutableStateFlow(YearMonth.now())
@@ -59,14 +62,14 @@ class AccountsViewModel(
         Loaded(m, ledger.getAccounts().map { AccountBalanceUi(it, opening[it.id] ?: 0, closing[it.id] ?: 0) })
     }
 
-    val state: StateFlow<AccountsUiState> = combine(loaded, query, startupComplete, seeding, reconciliations.statuses) { data, q, startup, seed, recs ->
+    val state: StateFlow<AccountsUiState> = combine(combine(loaded, signs, ::Pair), query, startupComplete, seeding, reconciliations.statuses) { (data, signs), q, startup, seed, recs ->
         fun sum(type: AccountType, pick: (AccountBalanceUi) -> Long) = data.rows.filter { it.account.type == type }.sumOf(pick)
         val netClosing = sum(AccountType.Asset) { it.closing } - sum(AccountType.Liability) { it.closing }
         val netOpening = sum(AccountType.Asset) { it.opening } - sum(AccountType.Liability) { it.opening }
         val search = q.trim()
         val visible = data.rows.filter {
             search.isEmpty() || it.account.name.contains(search, ignoreCase = true) || it.account.number.toString().contains(search)
-        }
+        }.map { it.copy(opening = signs.shown(it.account.type, it.opening), closing = signs.shown(it.account.type, it.closing)) }
         AccountsUiState(
             loading = false,
             startupComplete = startup,

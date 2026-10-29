@@ -1,5 +1,6 @@
 package com.soloit.doubleentry.data
 
+import com.soloit.doubleentry.domain.AccountType
 import com.soloit.doubleentry.domain.StatementColumns
 import com.soloit.doubleentry.platform.KeyValueStores
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -14,13 +15,33 @@ data class Appearance(
     val dynamicColor: Boolean = false,
 )
 
+/**
+ * How account screens sign the amounts of liability and expense accounts. Only the display
+ * changes: the ledger, reports and reconciliations keep balances on each account's normal side.
+ */
+data class AmountSigns(
+    /** Card purchases and new debt show as negative, repayments as positive. */
+    val liabilitiesAsMoneyOut: Boolean = true,
+    /** Spending shows as negative, refunds as positive. */
+    val expensesAsMoneyOut: Boolean = false,
+) {
+    /** Turns an amount on [type]'s normal side into the one shown, and back again. */
+    fun shown(type: AccountType, amount: Long): Long = if (flips(type)) -amount else amount
+
+    private fun flips(type: AccountType) = when (type) {
+        AccountType.Liability -> liabilitiesAsMoneyOut
+        AccountType.Expense -> expensesAsMoneyOut
+        else -> false
+    }
+}
+
 data class ReminderPrefs(
     val enabled: Boolean = false,
     /** Remind about unpaid invoices due within this many days (overdue ones are always included). */
     val daysBefore: Int = 3,
 )
 
-/** Device-local preferences (not synced): appearance, invoice reminders, the app lock and statement import columns. */
+/** Device-local preferences (not synced): appearance, amount signs, invoice reminders, the app lock and statement import columns. */
 class AppPreferences(stores: KeyValueStores) {
     private val prefs = stores.open("appearance")
     private val device = stores.open("device")
@@ -28,6 +49,11 @@ class AppPreferences(stores: KeyValueStores) {
 
     private val _appearance = MutableStateFlow(read())
     val appearance: StateFlow<Appearance> = _appearance.asStateFlow()
+
+    private val _amountSigns = MutableStateFlow(
+        AmountSigns(prefs.getBoolean("liabilitiesAsMoneyOut", true), prefs.getBoolean("expensesAsMoneyOut", false)),
+    )
+    val amountSigns: StateFlow<AmountSigns> = _amountSigns.asStateFlow()
 
     private val _reminders = MutableStateFlow(
         ReminderPrefs(device.getBoolean("remindersEnabled", false), device.getInt("reminderDaysBefore", 3)),
@@ -42,6 +68,14 @@ class AppPreferences(stores: KeyValueStores) {
     fun setThemeMode(mode: ThemeMode) = update { it.copy(themeMode = mode) }
 
     fun setDynamicColor(enabled: Boolean) = update { it.copy(dynamicColor = enabled) }
+
+    fun setAmountSigns(value: AmountSigns) {
+        prefs.edit {
+            putBoolean("liabilitiesAsMoneyOut", value.liabilitiesAsMoneyOut)
+            putBoolean("expensesAsMoneyOut", value.expensesAsMoneyOut)
+        }
+        _amountSigns.value = value
+    }
 
     fun setReminders(value: ReminderPrefs) {
         device.edit {
