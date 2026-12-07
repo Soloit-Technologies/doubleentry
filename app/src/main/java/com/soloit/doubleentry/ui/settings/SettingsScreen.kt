@@ -324,7 +324,7 @@ internal fun SettingRow(
 ) {
     ListItem(
         headlineContent = { Text(title) },
-        supportingContent = subtitle?.let { { Text(it, maxLines = 2) } },
+        supportingContent = subtitle?.let { { Text(it) } },
         leadingContent = { IconAvatar(icon, MaterialTheme.colorScheme.primary) },
         trailingContent = trailing ?: if (chevron) ({ Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) }) else null,
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
