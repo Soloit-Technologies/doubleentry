@@ -52,6 +52,9 @@ import com.soloit.doubleentry.ui.invoices.dueStatus
 import io.github.composefluent.FluentTheme
 import io.github.composefluent.component.AccentButton
 import io.github.composefluent.component.Button
+import io.github.composefluent.component.ContentDialog
+import io.github.composefluent.component.ContentDialogButton
+import io.github.composefluent.component.SubtleButton
 import io.github.composefluent.component.Text
 import io.github.composefluent.component.TextField
 import java.time.LocalDate
@@ -133,6 +136,7 @@ private fun InvoiceDetail(id: String, onClosed: () -> Unit) {
     var payFrom by remember(id) { mutableStateOf<String?>(null) }
     var payDate by remember(id) { mutableStateOf(LocalDate.now()) }
     var payAmount by remember(id) { mutableStateOf("") }
+    var confirmUndo by remember(id) { mutableStateOf<String?>(null) }
     LaunchedEffect(state.paymentAccounts) { if (payFrom == null) payFrom = state.paymentAccounts.firstOrNull()?.id }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -147,8 +151,16 @@ private fun InvoiceDetail(id: String, onClosed: () -> Unit) {
                 DetailRow("Due", invoice.dueDate.formatMedium())
                 invoice.paidDate?.let { DetailRow("Paid", it.formatMedium()) }
                 state.paidFrom?.let { DetailRow("Paid from", it.display()) }
-                invoice.partialPayments.forEach { DetailRow("Payment ${it.date.formatMedium()}", Money.format(it.amount)) }
+                invoice.partialPayments.forEach { payment ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        DetailRow("Payment ${payment.date.formatMedium()}", Money.format(payment.amount), Modifier.weight(1f))
+                        SubtleButton(onClick = { confirmUndo = payment.transactionId }) { Text("Undo") }
+                    }
+                }
             }
+        }
+        invoice.paymentTransactionId?.let { paymentId ->
+            Button(onClick = { confirmUndo = paymentId }) { Text("Undo payment") }
         }
         if (!invoice.isPaid) {
             Text("Record a payment", style = FluentTheme.typography.bodyStrong)
@@ -164,5 +176,18 @@ private fun InvoiceDetail(id: String, onClosed: () -> Unit) {
             }) { Text("Record payment") }
         }
         Button(onClick = { vm.delete() }) { Text("Delete invoice") }
+    }
+    confirmUndo?.let { paymentId ->
+        ContentDialog(
+            title = "Undo payment?",
+            visible = true,
+            content = { Text("This deletes the payment transaction and makes its amount outstanding on the invoice again.") },
+            primaryButtonText = "Undo payment",
+            closeButtonText = "Cancel",
+            onButtonClick = { button ->
+                confirmUndo = null
+                if (button == ContentDialogButton.Primary) vm.undoPayment(paymentId)
+            },
+        )
     }
 }

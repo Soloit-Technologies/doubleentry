@@ -64,6 +64,7 @@ fun InvoiceDetailScreen(invoiceId: String, onBack: () -> Unit, onEdit: () -> Uni
     val message by vm.message.collectAsStateWithLifecycle()
     val closed by vm.closed.collectAsStateWithLifecycle()
     var confirmDelete by remember { mutableStateOf(false) }
+    var confirmUndoPayment by remember { mutableStateOf<String?>(null) }
     var choosingAccount by remember { mutableStateOf(false) }
     var paymentDate by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
     // Blank means "everything that is left".
@@ -128,6 +129,12 @@ fun InvoiceDetailScreen(invoiceId: String, onBack: () -> Unit, onEdit: () -> Uni
 
                 if (invoice.partialPayments.isNotEmpty()) {
                     SectionHeader("Instalments")
+                    Text(
+                        "Open an instalment to see its transaction or undo it.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                    )
                     SectionCard {
                         invoice.partialPayments.forEach { p ->
                             AmountRow(
@@ -180,6 +187,7 @@ fun InvoiceDetailScreen(invoiceId: String, onBack: () -> Unit, onEdit: () -> Uni
                         DateField("Payment date", invoice.paidDate ?: LocalDate.now(), vm::updatePaidDate, Modifier.fillMaxWidth())
                         invoice.paymentTransactionId?.let { paymentId ->
                             TextButton(onClick = { onOpenTransaction(paymentId) }) { Text("View payment transaction") }
+                            TextButton(onClick = { confirmUndoPayment = paymentId }) { Text("Undo payment…") }
                         }
                     }
                 }
@@ -207,6 +215,16 @@ fun InvoiceDetailScreen(invoiceId: String, onBack: () -> Unit, onEdit: () -> Uni
                 onDismiss = { choosingAccount = false },
             )
         }
+    }
+    confirmUndoPayment?.let { paymentId ->
+        ConfirmDialog(
+            title = "Undo payment?",
+            message = "This deletes the payment transaction and marks the invoice as unpaid again, so you can edit it or pay it anew.",
+            confirmLabel = "Undo payment",
+            destructive = true,
+            onConfirm = { confirmUndoPayment = null; vm.undoPayment(paymentId) },
+            onDismiss = { confirmUndoPayment = null },
+        )
     }
     if (confirmDelete) {
         ConfirmDialog(

@@ -31,6 +31,10 @@ import java.time.LocalDate
  * of transaction ids) rather than on the invoice row, which keeps the row identical to what the
  * .NET app reads. Their amounts are always read back from the live ledger, so deleting an
  * instalment's transaction simply makes that amount outstanding again.
+ *
+ * The ledger refuses to edit or delete an invoice's transactions directly, but older app versions
+ * on other devices still can and sync the result. So the invoice is read against the live ledger:
+ * one whose booking is gone is treated as deleted, and one whose settling payment is gone as unpaid.
  */
 class InvoiceRepository(
     private val db: AppDatabase,
@@ -44,10 +48,11 @@ class InvoiceRepository(
 
     suspend fun liveInvoices(): List<Invoice> {
         val payments = settings.livePrefix(SettingsRepository.Keys.INVOICE_PAYMENTS_PREFIX)
-        return invoiceDao.live().map { resolve(it, payments[it.id]) }
+        return invoiceDao.live().filter { isLive(it.bookingTransactionId) }.map { resolve(it, payments[it.id]) }
     }
 
-    suspend fun getInvoice(id: String): Invoice? = invoiceDao.liveById(id)?.let { resolve(it) }
+    suspend fun getInvoice(id: String): Invoice? =
+        invoiceDao.liveById(id)?.takeIf { isLive(it.bookingTransactionId) }?.let { resolve(it) }
 
     suspend fun createInvoice(amountDue: Long, invoiceDate: LocalDate, dueDate: LocalDate, booking: TransactionDraft): Invoice {
         validate(amountDue, invoiceDate, dueDate, booking)
@@ -77,8 +82,9 @@ class InvoiceRepository(
         validate(amountDue, invoiceDate, dueDate, booking)
         db.withTransaction {
             val invoice = invoiceDao.liveById(id) ?: throw LedgerException("Invoice not found.")
-            if (invoice.isPaid) throw LedgerException("A paid invoice cannot be edited.")
-            val paid = resolve(invoice).partiallyPaid
+            val resolved = resolve(invoice)
+            if (resolved.isPaid) throw LedgerException("A paid invoice cannot be edited. Undo its payment first.")
+            val paid = resolved.partiallyPaid
             if (amountDue < paid) {
                 throw LedgerException("The amount due cannot be less than what has already been paid (${Money.format(paid)}).")
             }
@@ -129,12 +135,12 @@ class InvoiceRepository(
     suspend fun recordPayment(id: String, paymentAccountId: String, paidDate: LocalDate, amount: Long?): String {
         val paymentId = db.withTransaction {
             val invoice = invoiceDao.liveById(id) ?: throw LedgerException("Invoice not found.")
-            if (invoice.isPaid) throw LedgerException("This invoice is already paid.")
+            val resolved = resolve(invoice)
+            if (resolved.isPaid) throw LedgerException("This invoice is already paid.")
             if (paymentAccountId == invoice.outstandingAccountId) {
                 throw LedgerException("The payment account must differ from the outstanding account.")
             }
             val paymentAccount = ledger.getAccount(paymentAccountId) ?: throw LedgerException("The payment account no longer exists.")
-            val resolved = resolve(invoice)
             val remaining = resolved.remaining
             val amount = amount ?: remaining
             if (amount <= 0) throw LedgerException("The payment must be a positive amount.")
@@ -189,6 +195,22 @@ class InvoiceRepository(
     }
 
     /**
+     * Takes back a payment of the invoice, the one that settled it or an instalment: deletes its
+     * transaction and, if it settled the invoice, marks the invoice unpaid again.
+     */
+    suspend fun undoPayment(id: String, paymentTransactionId: String) {
+        db.withTransaction {
+            val invoice = invoiceDao.liveById(id) ?: throw LedgerException("Invoice not found.")
+            val resolved = resolve(invoice)
+            val known = resolved.paymentTransactionId == paymentTransactionId ||
+                resolved.partialPayments.any { it.transactionId == paymentTransactionId }
+            if (!known) throw LedgerException("That payment no longer belongs to this invoice.")
+            reversePayment(id, paymentTransactionId, nowMicros())
+        }
+        sync.requestSync()
+    }
+
+    /**
      * Takes back a payment made with [recordPayment] (to undo it): deletes its transaction with
      * [stamp] and, if it settled the invoice, marks the invoice unpaid again. For use inside an outer
      * [AppDatabase.withTransaction].
@@ -211,7 +233,7 @@ class InvoiceRepository(
     suspend fun updatePaidDate(id: String, paidDate: LocalDate) {
         db.withTransaction {
             val invoice = invoiceDao.liveById(id) ?: throw LedgerException("Invoice not found.")
-            if (!invoice.isPaid) throw LedgerException("This invoice is not paid.")
+            if (!resolve(invoice).isPaid) throw LedgerException("This invoice is not paid.")
             val now = nowMicros()
             invoice.paymentTransactionId
                 ?.let { db.transactions().byId(it) }
@@ -225,9 +247,18 @@ class InvoiceRepository(
     private suspend fun resolve(entity: InvoiceEntity): Invoice =
         resolve(entity, settings.get(SettingsRepository.Keys.INVOICE_PAYMENTS_PREFIX + entity.id))
 
-    /** Adds the live instalments listed in [rawPayments] (the invoice's payments setting). */
+    /**
+     * Reads [entity] against the live ledger: adds the live instalments listed in [rawPayments] (the
+     * invoice's payments setting), and treats it as unpaid when its settling payment is gone.
+     */
     private suspend fun resolve(entity: InvoiceEntity, rawPayments: String?): Invoice {
-        val invoice = entity.toDomain()
+        val stored = entity.toDomain()
+        val paymentGone = stored.isPaid && stored.paymentTransactionId?.let { !isLive(it) } == true
+        val invoice = if (paymentGone) {
+            stored.copy(isPaid = false, paidDate = null, paymentTransactionId = null, paidFromAccountId = null)
+        } else {
+            stored
+        }
         val ids = decodeIds(rawPayments)
         if (ids.isEmpty()) return invoice
         // The settling side of the outstanding account: debit for a payable, credit for a receivable.
@@ -240,6 +271,8 @@ class InvoiceRepository(
         }.sortedBy { it.date }
         return invoice.copy(partialPayments = payments)
     }
+
+    private suspend fun isLive(transactionId: String): Boolean = ledger.isLiveTransaction(transactionId)
 
     private suspend fun detect(booking: TransactionDraft, amountDue: Long): OutstandingDetector.Outstanding {
         val types = booking.lines.map { it.accountId }.distinct()

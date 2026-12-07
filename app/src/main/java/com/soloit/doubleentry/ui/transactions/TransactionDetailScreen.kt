@@ -17,6 +17,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
+import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.DateRange
 import androidx.compose.material.icons.rounded.AutoMode
 import androidx.compose.material.icons.rounded.ContentCopy
@@ -24,19 +26,28 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.automirrored.rounded.EventNote
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -52,6 +63,7 @@ import com.soloit.doubleentry.domain.relativeDayLabel
 import com.soloit.doubleentry.ui.appViewModel
 import com.soloit.doubleentry.ui.components.AccountTypeAvatar
 import com.soloit.doubleentry.ui.components.CardDivider
+import com.soloit.doubleentry.ui.components.ConfirmDialog
 import com.soloit.doubleentry.ui.components.EmptyState
 import com.soloit.doubleentry.ui.components.LoadingState
 import com.soloit.doubleentry.ui.components.MessageDialog
@@ -72,13 +84,16 @@ fun TransactionDetailScreen(
     onRepeat: () -> Unit,
     onOpenRecurring: (String) -> Unit,
     onOpenTransaction: (String) -> Unit,
+    onOpenInvoice: (String) -> Unit,
     /** Opens an account's ledger at the month of this transaction's date. */
     onOpenAccount: (String, LocalDate) -> Unit,
 ) {
-    val vm = appViewModel { TransactionDetailViewModel(it.ledger, it.recurring, it.undo, transactionId) }
+    val vm = appViewModel { TransactionDetailViewModel(it.ledger, it.invoices, it.recurring, it.undo, transactionId) }
     val state by vm.state.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
     val deleted by vm.deleted.collectAsStateWithLifecycle()
+    var editingText by remember { mutableStateOf(false) }
+    var confirmUndoPayment by remember { mutableStateOf(false) }
     LaunchedEffect(deleted) { if (deleted) onBack() }
 
     Scaffold(
@@ -92,8 +107,17 @@ fun TransactionDetailScreen(
                             IconButton(onClick = onRepeat) { Icon(Icons.Rounded.Repeat, "Make recurring") }
                         }
                         IconButton(onClick = onDuplicate) { Icon(Icons.Rounded.ContentCopy, "Duplicate") }
-                        IconButton(onClick = onEdit) { Icon(Icons.Rounded.Edit, "Edit") }
-                        if (!state.isAutomatic) IconButton(onClick = vm::delete) { Icon(Icons.Rounded.DeleteOutline, "Delete") }
+                        // Amounts of app-made postings change through their invoice or asset; their text can still be edited here.
+                        if (state.textOnly) {
+                            IconButton(onClick = { editingText = true }) { Icon(Icons.Rounded.Edit, "Edit title and description") }
+                        } else {
+                            IconButton(onClick = onEdit) { Icon(Icons.Rounded.Edit, "Edit") }
+                        }
+                        when {
+                            state.invoice?.isPayment == true ->
+                                IconButton(onClick = { confirmUndoPayment = true }) { Icon(Icons.AutoMirrored.Rounded.Undo, "Undo payment") }
+                            !state.isAutomatic -> IconButton(onClick = vm::delete) { Icon(Icons.Rounded.DeleteOutline, "Delete") }
+                        }
                     }
                 },
             )
@@ -126,6 +150,27 @@ fun TransactionDetailScreen(
                             MaterialTheme.colorScheme.secondaryContainer,
                             MaterialTheme.colorScheme.onSecondaryContainer,
                             icon = Icons.Rounded.AutoMode,
+                        )
+                    }
+                    state.invoice?.let { link ->
+                        Spacer(Modifier.height(12.dp))
+                        Surface(onClick = { onOpenInvoice(link.id) }, shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer) {
+                            StatusChip(
+                                if (link.isPayment) "Payment of invoice \u201C${link.title}\u201D" else "Invoice \u201C${link.title}\u201D",
+                                MaterialTheme.colorScheme.secondaryContainer,
+                                MaterialTheme.colorScheme.onSecondaryContainer,
+                                icon = Icons.AutoMirrored.Rounded.ReceiptLong,
+                            )
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            if (link.isPayment) {
+                                "Its amount, accounts and date are kept by the invoice. To take the payment back, undo it."
+                            } else {
+                                "Its amount, accounts and date are kept by the invoice. Change or delete the invoice instead."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     state.periodSource?.let { source ->
@@ -163,7 +208,61 @@ fun TransactionDetailScreen(
         }
     }
 
-    message?.let { MessageDialog("Couldn't delete", it) { vm.message.value = null } }
+    val tx = state.transaction
+    if (editingText && tx != null) {
+        TextEditDialog(
+            title = tx.title,
+            description = tx.description,
+            onSave = { title, description -> editingText = false; vm.updateText(title, description) },
+            onDismiss = { editingText = false },
+        )
+    }
+    if (confirmUndoPayment) {
+        ConfirmDialog(
+            title = "Undo payment?",
+            message = "This deletes the payment transaction and makes its amount outstanding on the invoice again.",
+            confirmLabel = "Undo payment",
+            destructive = true,
+            onConfirm = { confirmUndoPayment = false; vm.undoInvoicePayment() },
+            onDismiss = { confirmUndoPayment = false },
+        )
+    }
+    message?.let { MessageDialog("Something went wrong", it) { vm.message.value = null } }
+}
+
+/** Edits only the title and description of a posting whose amounts belong to an invoice or asset. */
+@Composable
+private fun TextEditDialog(title: String, description: String, onSave: (String, String) -> Unit, onDismiss: () -> Unit) {
+    var newTitle by rememberSaveable { mutableStateOf(title) }
+    var newDescription by rememberSaveable { mutableStateOf(description) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Edit transaction") },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(
+                    value = newTitle,
+                    onValueChange = { newTitle = it },
+                    label = { Text("Title") },
+                    singleLine = true,
+                    isError = newTitle.isBlank(),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = newDescription,
+                    onValueChange = { newDescription = it },
+                    label = { Text("Description (optional)") },
+                    minLines = 2,
+                    maxLines = 5,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = { TextButton(onClick = { onSave(newTitle, newDescription) }, enabled = newTitle.isNotBlank()) { Text("Save") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
 }
 
 /** Each spread line with its monthly shares; a share posted separately opens its posting. */

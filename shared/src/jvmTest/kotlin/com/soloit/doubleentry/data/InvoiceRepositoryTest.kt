@@ -69,13 +69,105 @@ class InvoiceRepositoryTest {
     }
 
     @Test
-    fun deletingAnInstalmentTransactionMakesItOutstandingAgain() = runBlocking<Unit> {
+    fun anInstalmentDeletedElsewhereIsOutstandingAgain() = runBlocking<Unit> {
         val invoice = electricityBill()
         t.invoices.recordPayment(invoice.id, bank.id, day, 250_00)
         val paymentId = t.invoices.getInvoice(invoice.id)!!.partialPayments.single().transactionId
 
-        t.ledger.deleteTransaction(paymentId)
+        // Older app versions can still delete it, and the deletion syncs here.
+        t.ledger.softDeleteTransaction(paymentId)
         assertEquals(1_000_00L, t.invoices.getInvoice(invoice.id)!!.remaining)
+    }
+
+    @Test
+    fun invoiceTransactionsCannotBeEditedOrDeletedDirectly() = runBlocking<Unit> {
+        val invoice = electricityBill()
+        val instalment = t.invoices.recordPayment(invoice.id, bank.id, day, 400_00)
+        val settlement = t.invoices.recordPayment(invoice.id, bank.id, day.plusDays(1), null)
+        val other = TransactionDraft(day, "Changed", "", listOf(DraftLine(power.id, 5_00, EntryType.Debit), DraftLine(bank.id, 5_00, EntryType.Credit)))
+
+        for (id in listOf(invoice.bookingTransactionId, instalment, settlement)) {
+            assertEquals(invoice.id, t.ledger.invoiceOf(id))
+            assertThrows(LedgerException::class.java) { runBlocking { t.ledger.updateTransaction(id, other) } }
+            assertThrows(LedgerException::class.java) { runBlocking { t.ledger.deleteTransaction(id) } }
+        }
+        val paid = t.invoices.getInvoice(invoice.id)!!
+        assertTrue(paid.isPaid)
+        assertEquals(1_000_00L, t.ledger.getTransaction(invoice.bookingTransactionId)!!.totalDebits)
+    }
+
+    @Test
+    fun titleAndDescriptionOfAnInvoiceTransactionCanChange() = runBlocking<Unit> {
+        val invoice = electricityBill()
+        t.ledger.updateTransactionText(invoice.bookingTransactionId, "Electricity, September", "Meter 4411")
+
+        val booking = t.ledger.getTransaction(invoice.bookingTransactionId)!!
+        assertEquals("Electricity, September", booking.title)
+        assertEquals("Meter 4411", booking.description)
+        assertEquals(1_000_00L, booking.totalDebits)
+        assertThrows(LedgerException::class.java) { runBlocking { t.ledger.updateTransactionText(invoice.bookingTransactionId, " ", "") } }
+    }
+
+    @Test
+    fun undoingTheSettlingPaymentMakesTheInvoiceUnpaidAndEditable() = runBlocking<Unit> {
+        val invoice = electricityBill()
+        t.invoices.recordPayment(invoice.id, bank.id, day, 300_00)
+        t.invoices.markPaid(invoice.id, bank.id, day.plusDays(2))
+        val settlement = t.invoices.getInvoice(invoice.id)!!.paymentTransactionId!!
+
+        t.invoices.undoPayment(invoice.id, settlement)
+        val current = t.invoices.getInvoice(invoice.id)!!
+        assertFalse(current.isPaid)
+        assertNull(current.paymentTransactionId)
+        assertNull(t.ledger.getTransaction(settlement))
+        assertEquals(700_00L, current.remaining)
+        assertEquals(-300_00L, t.ledger.getBalances(day.plusDays(2))[bank.id])
+
+        val bigger = TransactionDraft(day, "Electricity", "", listOf(DraftLine(power.id, 1_200_00, EntryType.Debit), DraftLine(payables.id, 1_200_00, EntryType.Credit)))
+        t.invoices.updateInvoice(invoice.id, 1_200_00, day, day.plusDays(30), bigger)
+        assertEquals(900_00L, t.invoices.getInvoice(invoice.id)!!.remaining)
+    }
+
+    @Test
+    fun undoingAnInstalmentRemovesIt() = runBlocking<Unit> {
+        val invoice = electricityBill()
+        val first = t.invoices.recordPayment(invoice.id, bank.id, day, 100_00)
+        t.invoices.recordPayment(invoice.id, bank.id, day, 200_00)
+
+        t.invoices.undoPayment(invoice.id, first)
+        val current = t.invoices.getInvoice(invoice.id)!!
+        assertEquals(listOf(200_00L), current.partialPayments.map { it.amount })
+        assertEquals(800_00L, current.remaining)
+        assertNull(t.ledger.invoiceOf(first))
+        assertThrows(LedgerException::class.java) { runBlocking { t.invoices.undoPayment(invoice.id, first) } }
+    }
+
+    @Test
+    fun aSettlingPaymentDeletedElsewhereLeavesTheInvoiceUnpaid() = runBlocking<Unit> {
+        val invoice = electricityBill()
+        t.invoices.markPaid(invoice.id, bank.id, day)
+        val settlement = t.invoices.getInvoice(invoice.id)!!.paymentTransactionId!!
+
+        t.ledger.softDeleteTransaction(settlement)
+        val current = t.invoices.getInvoice(invoice.id)!!
+        assertFalse(current.isPaid)
+        assertNull(current.paidDate)
+        assertEquals(1_000_00L, current.remaining)
+        assertFalse(t.invoices.liveInvoices().single().isPaid)
+
+        // It can be paid again, which replaces the lost payment.
+        t.invoices.markPaid(invoice.id, bank.id, day.plusDays(3))
+        assertTrue(t.invoices.getInvoice(invoice.id)!!.isPaid)
+        assertEquals(-1_000_00L, t.ledger.getBalances(day.plusDays(3))[bank.id])
+    }
+
+    @Test
+    fun anInvoiceWhoseBookingWasDeletedElsewhereIsGone() = runBlocking<Unit> {
+        val invoice = electricityBill()
+        t.ledger.softDeleteTransaction(invoice.bookingTransactionId)
+
+        assertNull(t.invoices.getInvoice(invoice.id))
+        assertTrue(t.invoices.liveInvoices().isEmpty())
     }
 
     @Test

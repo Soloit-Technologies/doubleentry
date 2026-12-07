@@ -182,4 +182,23 @@ class LedgerRepositoryTest {
             t.settings.getCostPeriodAccounts(),
         )
     }
+
+    @Test
+    fun depreciationPostingsOnlyLetTheirTextChange() = runBlocking<Unit> {
+        val equipment = t.account(1220, "Equipment", AccountType.Asset)
+        val writeoffs = t.account(7830, "Depreciation", AccountType.Expense)
+        val other = t.account(1910, "Bank", AccountType.Asset)
+        t.assets.createAsset("Laptop", 12_000_00, LocalDate.of(2026, 1, 1), 12, writeoffs.id, equipment.id)
+        t.assets.processWriteoffs(LocalDate.of(2026, 2, 15))
+        val posting = t.ledger.getTransactions().first { t.ledger.isDepreciationTransaction(it.id) }
+        val changed = TransactionDraft(posting.date, "Changed", "", listOf(DraftLine(writeoffs.id, 1_00, EntryType.Debit), DraftLine(other.id, 1_00, EntryType.Credit)))
+
+        assertThrows(LedgerException::class.java) { runBlocking { t.ledger.updateTransaction(posting.id, changed) } }
+        assertThrows(LedgerException::class.java) { runBlocking { t.ledger.deleteTransaction(posting.id) } }
+
+        t.ledger.updateTransactionText(posting.id, "Laptop write-off", "Straight line")
+        val renamed = t.ledger.getTransaction(posting.id)!!
+        assertEquals("Laptop write-off", renamed.title)
+        assertEquals(posting.totalDebits, renamed.totalDebits)
+    }
 }
