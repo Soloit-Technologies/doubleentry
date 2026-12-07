@@ -35,6 +35,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -220,6 +221,7 @@ private fun PrefixField(value: String, onValueChange: (String) -> Unit, label: S
                     else -> "Matches ${matches.size}: " + matches.take(4).joinToString { "${it.number} ${it.name}" } + if (matches.size > 4) " …" else ""
                 },
                 maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
         },
         modifier = Modifier.fillMaxWidth(),
