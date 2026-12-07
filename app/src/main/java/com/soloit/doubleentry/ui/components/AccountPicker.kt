@@ -1,6 +1,5 @@
 package com.soloit.doubleentry.ui.components
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -24,11 +23,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -64,7 +64,7 @@ fun AccountPickerSheet(
     onCreateAccount: (suspend (number: Int, name: String, type: AccountType) -> Account)? = null,
     actions: List<PickerAction> = emptyList(),
 ) {
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val sheetState = rememberBottomSheetState(SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
     var query by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableStateOf<AccountType?>(null) }
     var creating by rememberSaveable { mutableStateOf(false) }
@@ -116,11 +116,11 @@ fun AccountPickerSheet(
             LazyColumn(contentPadding = PaddingValues(bottom = 32.dp, top = 8.dp)) {
                 items(actions, key = { "action-" + it.label }) { action ->
                     ListItem(
-                        headlineContent = { Text(action.label) },
+                        onClick = action.onClick,
                         leadingContent = { IconAvatar(action.icon, MaterialTheme.colorScheme.primary) },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                        modifier = Modifier.clickable(onClick = action.onClick).padding(horizontal = 4.dp),
-                    )
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                    ) { Text(action.label) }
                 }
                 if (quick.isNotEmpty()) {
                     item { PickerHeader("Most used") }
@@ -167,13 +167,13 @@ private fun PickerHeader(text: String) {
 @Composable
 private fun AccountPickerRow(account: Account, selected: Boolean, onClick: () -> Unit) {
     ListItem(
-        headlineContent = { Text(account.name) },
+        onClick = onClick,
         supportingContent = { Text("#${account.number} · ${account.type.name}") },
         leadingContent = { AccountTypeAvatar(account.type) },
         trailingContent = if (selected) ({ Icon(Icons.Rounded.Check, "Selected", tint = MaterialTheme.colorScheme.primary) }) else null,
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        modifier = Modifier.clickable(onClick = onClick).padding(horizontal = 4.dp),
-    )
+        modifier = Modifier.padding(horizontal = 4.dp),
+    ) { Text(account.name) }
 }
 
 /** Inline account creation used from pickers. */
