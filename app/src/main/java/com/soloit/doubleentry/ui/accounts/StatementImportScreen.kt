@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
@@ -29,6 +28,7 @@ import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
@@ -38,6 +38,7 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -46,7 +47,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -416,7 +417,7 @@ private fun ColumnDropdown(label: String, state: StatementImportUiState, selecte
 private fun InvoiceChooserSheet(row: NewRowUi, invoices: List<OpenInvoiceUi>, onSelect: (String) -> Unit, onDismiss: () -> Unit) {
     val amount = row.amount.absoluteValue
     val sorted = invoices.sortedWith(compareBy<OpenInvoiceUi>({ it.left != amount }, { it.invoice.dueDate }))
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberBottomSheetState(SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))) {
         Text("Which invoice does “${row.text}” pay?", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 20.dp))
         Text(
             "${Money.format(amount)} on ${row.date.formatMedium()}. Less than an invoice's remaining amount is recorded as a part payment.",
@@ -428,7 +429,7 @@ private fun InvoiceChooserSheet(row: NewRowUi, invoices: List<OpenInvoiceUi>, on
             items(sorted, key = { it.invoice.id }) { open ->
                 val invoice = open.invoice
                 ListItem(
-                    headlineContent = { Text(open.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    onClick = { onSelect(invoice.id) },
                     supportingContent = {
                         Text(
                             "Due ${invoice.dueDate.formatMedium()} · ${Money.format(open.left)} left" +
@@ -442,8 +443,8 @@ private fun InvoiceChooserSheet(row: NewRowUi, invoices: List<OpenInvoiceUi>, on
                         null
                     },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    modifier = Modifier.clickable { onSelect(invoice.id) }.padding(horizontal = 4.dp),
-                )
+                    modifier = Modifier.padding(horizontal = 4.dp),
+                ) { Text(open.title, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             }
         }
     }
