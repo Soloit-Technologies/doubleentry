@@ -35,7 +35,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -63,7 +62,9 @@ import com.soloit.doubleentry.domain.relativeDayLabel
 import com.soloit.doubleentry.ui.appViewModel
 import com.soloit.doubleentry.ui.components.AccountTypeAvatar
 import com.soloit.doubleentry.ui.components.CardDivider
+import com.soloit.doubleentry.ui.components.BarAction
 import com.soloit.doubleentry.ui.components.ConfirmDialog
+import com.soloit.doubleentry.ui.components.OverflowTopAppBar
 import com.soloit.doubleentry.ui.components.WrappingChipShape
 import com.soloit.doubleentry.ui.components.EmptyState
 import com.soloit.doubleentry.ui.components.LoadingState
@@ -99,25 +100,26 @@ fun TransactionDetailScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Transaction") },
+            OverflowTopAppBar(
+                title = "Transaction",
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } },
-                actions = {
+                // Edit stays in the bar longest; the others move into the overflow menu at large font sizes.
+                actions = buildList {
                     if (state.transaction != null && state.periodSource == null) {
                         if (!state.isDepreciation && state.recurringRule == null) {
-                            IconButton(onClick = onRepeat) { Icon(Icons.Rounded.Repeat, "Make recurring") }
+                            add(BarAction("Make recurring", Icons.Rounded.Repeat, priority = 0, onClick = onRepeat))
                         }
-                        IconButton(onClick = onDuplicate) { Icon(Icons.Rounded.ContentCopy, "Duplicate") }
+                        add(BarAction("Duplicate", Icons.Rounded.ContentCopy, priority = 1, onClick = onDuplicate))
                         // Amounts of app-made postings change through their invoice or asset; their text can still be edited here.
                         if (state.textOnly) {
-                            IconButton(onClick = { editingText = true }) { Icon(Icons.Rounded.Edit, "Edit title and description") }
+                            add(BarAction("Edit title and description", Icons.Rounded.Edit, priority = 3) { editingText = true })
                         } else {
-                            IconButton(onClick = onEdit) { Icon(Icons.Rounded.Edit, "Edit") }
+                            add(BarAction("Edit", Icons.Rounded.Edit, priority = 3, onClick = onEdit))
                         }
                         when {
                             state.invoice?.isPayment == true ->
-                                IconButton(onClick = { confirmUndoPayment = true }) { Icon(Icons.AutoMirrored.Rounded.Undo, "Undo payment") }
-                            !state.isAutomatic -> IconButton(onClick = vm::delete) { Icon(Icons.Rounded.DeleteOutline, "Delete") }
+                                add(BarAction("Undo payment", Icons.AutoMirrored.Rounded.Undo, priority = 2) { confirmUndoPayment = true })
+                            !state.isAutomatic -> add(BarAction("Delete", Icons.Rounded.DeleteOutline, priority = 2, onClick = vm::delete))
                         }
                     }
                 },
