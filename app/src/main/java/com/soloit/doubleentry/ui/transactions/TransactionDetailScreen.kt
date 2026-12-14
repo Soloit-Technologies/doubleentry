@@ -64,6 +64,7 @@ import com.soloit.doubleentry.ui.appViewModel
 import com.soloit.doubleentry.ui.components.AccountTypeAvatar
 import com.soloit.doubleentry.ui.components.CardDivider
 import com.soloit.doubleentry.ui.components.ConfirmDialog
+import com.soloit.doubleentry.ui.components.WrappingChipShape
 import com.soloit.doubleentry.ui.components.EmptyState
 import com.soloit.doubleentry.ui.components.LoadingState
 import com.soloit.doubleentry.ui.components.MessageDialog
@@ -154,12 +155,14 @@ fun TransactionDetailScreen(
                     }
                     state.invoice?.let { link ->
                         Spacer(Modifier.height(12.dp))
-                        Surface(onClick = { onOpenInvoice(link.id) }, shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer) {
+                        // Wraps so the invoice's name stays readable at large font sizes.
+                        Surface(onClick = { onOpenInvoice(link.id) }, shape = WrappingChipShape, color = MaterialTheme.colorScheme.secondaryContainer) {
                             StatusChip(
                                 if (link.isPayment) "Payment of invoice \u201C${link.title}\u201D" else "Invoice \u201C${link.title}\u201D",
                                 MaterialTheme.colorScheme.secondaryContainer,
                                 MaterialTheme.colorScheme.onSecondaryContainer,
                                 icon = Icons.AutoMirrored.Rounded.ReceiptLong,
+                                wrap = true,
                             )
                         }
                         Spacer(Modifier.height(8.dp))
