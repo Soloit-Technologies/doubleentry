@@ -151,6 +151,8 @@ fun TransactionDetailScreen(
                             MaterialTheme.colorScheme.secondaryContainer,
                             MaterialTheme.colorScheme.onSecondaryContainer,
                             icon = Icons.Rounded.AutoMode,
+                            // Wraps so the advice at its end stays readable at large font sizes.
+                            wrap = true,
                         )
                     }
                     state.invoice?.let { link ->
