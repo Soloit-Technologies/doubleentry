@@ -10,7 +10,10 @@ plugins {
 kotlin {
     androidLibrary {
         namespace = "com.soloit.doubleentry.shared"
-        compileSdk = 37
+        // Compose 1.13 needs the 37.1 APIs to compile against.
+        compileSdk {
+            version = release(37) { minorApiLevel = 1 }
+        }
         minSdk = 26
     }
     jvm()
