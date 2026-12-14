@@ -26,7 +26,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -54,6 +53,8 @@ import com.soloit.doubleentry.ui.components.MessageDialog
 import com.soloit.doubleentry.ui.components.MoneyText
 import com.soloit.doubleentry.ui.components.SectionCard
 import com.soloit.doubleentry.ui.components.SectionHeader
+import com.soloit.doubleentry.ui.components.BarAction
+import com.soloit.doubleentry.ui.components.OverflowTopAppBar
 import com.soloit.doubleentry.ui.transactions.EntriesCard
 import java.time.LocalDate
 
@@ -73,14 +74,15 @@ fun InvoiceDetailScreen(invoiceId: String, onBack: () -> Unit, onEdit: () -> Uni
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Invoice") },
+            OverflowTopAppBar(
+                title = "Invoice",
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } },
-                actions = {
+                // Edit stays in the bar longer than Delete.
+                actions = buildList {
                     val invoice = state.invoice
                     if (invoice != null) {
-                        if (!invoice.isPaid) IconButton(onClick = onEdit) { Icon(Icons.Rounded.Edit, "Edit invoice") }
-                        IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Rounded.DeleteOutline, "Delete invoice") }
+                        if (!invoice.isPaid) add(BarAction("Edit invoice", Icons.Rounded.Edit, priority = 1, onClick = onEdit))
+                        add(BarAction("Delete invoice", Icons.Rounded.DeleteOutline) { confirmDelete = true })
                     }
                 },
             )
