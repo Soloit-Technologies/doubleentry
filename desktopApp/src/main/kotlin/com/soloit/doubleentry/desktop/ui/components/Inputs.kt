@@ -99,7 +99,7 @@ fun parseDate(text: String, today: LocalDate = LocalDate.now()): LocalDate? {
  * down arrow keys move it by a day, with Page Up and Page Down by a month.
  */
 @Composable
-fun DateField(value: LocalDate, onValueChange: (LocalDate) -> Unit, modifier: Modifier = Modifier, header: String? = null) {
+fun DateField(value: LocalDate, onValueChange: (LocalDate) -> Unit, modifier: Modifier = Modifier, header: String? = null, enabled: Boolean = true) {
     var text by remember(value) { mutableStateOf(value.toString()) }
     var invalid by remember { mutableStateOf(false) }
     fun commit() {
@@ -128,6 +128,7 @@ fun DateField(value: LocalDate, onValueChange: (LocalDate) -> Unit, modifier: Mo
                     else -> false
                 }
             },
+        enabled = enabled,
         singleLine = true,
         isClearable = false,
         header = header?.let { { Text(if (invalid) "$it · not a date" else it) } },

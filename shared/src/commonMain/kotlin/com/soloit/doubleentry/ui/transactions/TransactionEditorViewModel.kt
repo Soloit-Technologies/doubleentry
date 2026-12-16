@@ -49,11 +49,16 @@ data class TransactionEditorUiState(
     val suggestions: List<Transaction> = emptyList(),
     /** Reconciled accounts whose reconciled period this transaction changes. */
     val reconciledWarnings: List<String> = emptyList(),
+    /**
+     * The transaction belongs to an invoice or asset: only its title and description can change
+     * here, its date and lines are shown locked.
+     */
+    val textOnly: Boolean = false,
 ) {
     val accountsById: Map<String, Account> get() = accounts.associateBy { it.id }
     val canSave: Boolean
-        get() = !status.saving && form.title.isNotBlank() && Lines.isBalanced(lines) &&
-            Lines.populatedCount(lines) >= 2 && (!isEdit || status.modified)
+        get() = !status.saving && form.title.isNotBlank() && (!isEdit || status.modified) &&
+            (textOnly || (Lines.isBalanced(lines) && Lines.populatedCount(lines) >= 2))
 }
 
 @OptIn(FlowPreview::class)
@@ -65,6 +70,7 @@ class TransactionEditorViewModel(
     private val form = MutableStateFlow(TransactionForm())
     private val status = MutableStateFlow(EditorStatus(loading = route.editId != null || route.duplicateId != null))
     private val mostUsed = MutableStateFlow<List<Account>>(emptyList())
+    private val textOnly = MutableStateFlow(false)
     val lines = BookingLines(onUserChange = ::markModified)
 
     /** The transaction as it was before editing; its date and accounts count for reconciliation too. */
@@ -89,9 +95,9 @@ class TransactionEditorViewModel(
         TransactionEditorUiState(route.editId != null, f, l, accounts, used, s)
     }
 
-    val state: StateFlow<TransactionEditorUiState> = combine(base, suggestions, warnings, suggestionQuery) { b, sug, warn, q ->
+    val state: StateFlow<TransactionEditorUiState> = combine(base, suggestions, warnings, suggestionQuery, textOnly) { b, sug, warn, q, text ->
         // Picking or dismissing clears the query; hide the list at once instead of after the debounce.
-        b.copy(suggestions = if (q == null) emptyList() else sug, reconciledWarnings = warn)
+        b.copy(suggestions = if (q == null) emptyList() else sug, reconciledWarnings = if (text) emptyList() else warn, textOnly = text)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, TransactionEditorUiState(isEdit = route.editId != null))
 
     init {
@@ -104,6 +110,10 @@ class TransactionEditorViewModel(
                     if (route.editId != null) original = tx
                     form.value = TransactionForm(tx.title, tx.date, tx.description)
                     lines.loadDraft(ledger.editableLines(tx))
+                    if (route.editId != null && (ledger.isDepreciationTransaction(tx.id) || ledger.invoiceOf(tx.id) != null)) {
+                        lines.set(lines.current.map { it.copy(locked = true) })
+                        textOnly.value = true
+                    }
                 }
             } else {
                 route.date?.let { date -> form.update { it.copy(date = LocalDate.parse(date)) } }
@@ -139,13 +149,29 @@ class TransactionEditorViewModel(
     }
 
     fun dismissSuggestions() { suggestionQuery.value = null }
-    fun setDate(value: LocalDate) { form.update { it.copy(date = value) }; markModified() }
+    fun setDate(value: LocalDate) {
+        if (textOnly.value) return
+        form.update { it.copy(date = value) }
+        markModified()
+    }
     fun setDescription(value: String) { form.update { it.copy(description = value) }; markModified() }
 
     suspend fun createAccount(number: Int, name: String, type: AccountType): Account = ledger.createAccount(number, name, type)
 
     fun save() {
         val f = form.value
+        if (textOnly.value && route.editId != null) {
+            status.update { it.copy(saving = true, error = null) }
+            viewModelScope.launch {
+                try {
+                    ledger.updateTransactionText(route.editId, f.title, f.description)
+                    status.update { it.copy(saving = false, done = true) }
+                } catch (e: Exception) {
+                    status.update { it.copy(saving = false, error = e.message) }
+                }
+            }
+            return
+        }
         val draftLines = Lines.toDraft(lines.current).getOrElse { e ->
             status.update { it.copy(error = e.message) }
             return

@@ -39,13 +39,11 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -84,6 +82,8 @@ import com.soloit.doubleentry.ui.components.color
 import com.soloit.doubleentry.ui.components.fitToWidth
 import com.soloit.doubleentry.ui.components.isLargeFont
 import com.soloit.doubleentry.ui.components.scrollItemToTop
+import com.soloit.doubleentry.ui.components.BarAction
+import com.soloit.doubleentry.ui.components.OverflowTopAppBar
 import com.soloit.doubleentry.ui.theme.AppTheme
 import com.soloit.doubleentry.ui.theme.tabular
 import java.time.YearMonth
@@ -112,9 +112,9 @@ fun AccountsScreen(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         contentWindowInsets = WindowInsets(0),
         topBar = {
-            TopAppBar(
-                title = { Text("Accounts") },
-                actions = { IconButton(onClick = onOpenSettings) { Icon(Icons.Rounded.Settings, "Settings") } },
+            OverflowTopAppBar(
+                title = "Accounts",
+                actions = listOf(BarAction("Settings", Icons.Rounded.Settings, onClick = onOpenSettings)),
                 scrollBehavior = scroll,
             )
         },

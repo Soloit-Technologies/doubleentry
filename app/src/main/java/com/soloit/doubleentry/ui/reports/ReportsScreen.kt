@@ -20,13 +20,11 @@ import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateMapOf
@@ -47,6 +45,8 @@ import com.soloit.doubleentry.ui.components.MonthSelector
 import com.soloit.doubleentry.ui.components.SectionCard
 import com.soloit.doubleentry.ui.components.SegmentedChoice
 import com.soloit.doubleentry.ui.components.YearSelector
+import com.soloit.doubleentry.ui.components.BarAction
+import com.soloit.doubleentry.ui.components.OverflowTopAppBar
 import kotlinx.coroutines.launch
 import java.time.YearMonth
 
@@ -72,9 +72,9 @@ fun ReportsScreen(
         contentWindowInsets = WindowInsets(0),
         topBar = {
             Column {
-                TopAppBar(
-                    title = { Text("Reports") },
-                    actions = { IconButton(onClick = onOpenSettings) { Icon(Icons.Rounded.Settings, "Settings") } },
+                OverflowTopAppBar(
+                    title = "Reports",
+                    actions = listOf(BarAction("Settings", Icons.Rounded.Settings, onClick = onOpenSettings)),
                 )
                 PrimaryScrollableTabRow(selectedTabIndex = pager.currentPage, edgePadding = 16.dp, divider = {}) {
                     reportTabs.forEachIndexed { index, title ->

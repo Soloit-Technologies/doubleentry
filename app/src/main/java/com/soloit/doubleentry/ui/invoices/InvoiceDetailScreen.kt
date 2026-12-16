@@ -26,7 +26,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -54,6 +53,8 @@ import com.soloit.doubleentry.ui.components.MessageDialog
 import com.soloit.doubleentry.ui.components.MoneyText
 import com.soloit.doubleentry.ui.components.SectionCard
 import com.soloit.doubleentry.ui.components.SectionHeader
+import com.soloit.doubleentry.ui.components.BarAction
+import com.soloit.doubleentry.ui.components.OverflowTopAppBar
 import com.soloit.doubleentry.ui.transactions.EntriesCard
 import java.time.LocalDate
 
@@ -64,6 +65,7 @@ fun InvoiceDetailScreen(invoiceId: String, onBack: () -> Unit, onEdit: () -> Uni
     val message by vm.message.collectAsStateWithLifecycle()
     val closed by vm.closed.collectAsStateWithLifecycle()
     var confirmDelete by remember { mutableStateOf(false) }
+    var confirmUndoPayment by remember { mutableStateOf<String?>(null) }
     var choosingAccount by remember { mutableStateOf(false) }
     var paymentDate by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
     // Blank means "everything that is left".
@@ -72,14 +74,15 @@ fun InvoiceDetailScreen(invoiceId: String, onBack: () -> Unit, onEdit: () -> Uni
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text("Invoice") },
+            OverflowTopAppBar(
+                title = "Invoice",
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } },
-                actions = {
+                // Edit stays in the bar longer than Delete.
+                actions = buildList {
                     val invoice = state.invoice
                     if (invoice != null) {
-                        if (!invoice.isPaid) IconButton(onClick = onEdit) { Icon(Icons.Rounded.Edit, "Edit invoice") }
-                        IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Rounded.DeleteOutline, "Delete invoice") }
+                        if (!invoice.isPaid) add(BarAction("Edit invoice", Icons.Rounded.Edit, priority = 1, onClick = onEdit))
+                        add(BarAction("Delete invoice", Icons.Rounded.DeleteOutline) { confirmDelete = true })
                     }
                 },
             )
@@ -128,6 +131,12 @@ fun InvoiceDetailScreen(invoiceId: String, onBack: () -> Unit, onEdit: () -> Uni
 
                 if (invoice.partialPayments.isNotEmpty()) {
                     SectionHeader("Instalments")
+                    Text(
+                        "Open an instalment to see its transaction or undo it.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                    )
                     SectionCard {
                         invoice.partialPayments.forEach { p ->
                             AmountRow(
@@ -180,6 +189,7 @@ fun InvoiceDetailScreen(invoiceId: String, onBack: () -> Unit, onEdit: () -> Uni
                         DateField("Payment date", invoice.paidDate ?: LocalDate.now(), vm::updatePaidDate, Modifier.fillMaxWidth())
                         invoice.paymentTransactionId?.let { paymentId ->
                             TextButton(onClick = { onOpenTransaction(paymentId) }) { Text("View payment transaction") }
+                            TextButton(onClick = { confirmUndoPayment = paymentId }) { Text("Undo payment…") }
                         }
                     }
                 }
@@ -207,6 +217,16 @@ fun InvoiceDetailScreen(invoiceId: String, onBack: () -> Unit, onEdit: () -> Uni
                 onDismiss = { choosingAccount = false },
             )
         }
+    }
+    confirmUndoPayment?.let { paymentId ->
+        ConfirmDialog(
+            title = "Undo payment?",
+            message = "This deletes the payment transaction and marks the invoice as unpaid again, so you can edit it or pay it anew.",
+            confirmLabel = "Undo payment",
+            destructive = true,
+            onConfirm = { confirmUndoPayment = null; vm.undoPayment(paymentId) },
+            onDismiss = { confirmUndoPayment = null },
+        )
     }
     if (confirmDelete) {
         ConfirmDialog(
