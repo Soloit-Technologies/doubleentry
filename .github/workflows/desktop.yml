@@ -54,7 +54,11 @@ jobs:
         env:
           SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
-        run: ./gradlew :desktopApp:packageReleaseMsi
+        # Use the WiX that the runner image ships (its folder is in WIX). Without WIX_PATH the Compose
+        # plugin downloads WiX from GitHub on every run, and a slow download fails the build.
+        run: |
+          $env:WIX_PATH = Join-Path $env:WIX bin
+          ./gradlew :desktopApp:packageReleaseMsi
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
