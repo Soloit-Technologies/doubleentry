@@ -122,7 +122,7 @@ fun TransactionDetailScreen(
                     if (state.isDepreciation) {
                         Spacer(Modifier.height(12.dp))
                         StatusChip(
-                            "Automatic depreciation · delete the asset to remove",
+                            "Automatic depreciation · edit or delete the asset to change it",
                             MaterialTheme.colorScheme.secondaryContainer,
                             MaterialTheme.colorScheme.onSecondaryContainer,
                             icon = Icons.Rounded.AutoMode,

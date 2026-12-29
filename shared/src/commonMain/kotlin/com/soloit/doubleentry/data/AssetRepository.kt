@@ -3,6 +3,7 @@ package com.soloit.doubleentry.data
 import com.soloit.doubleentry.data.local.AppDatabase
 import com.soloit.doubleentry.data.local.AssetEntity
 import com.soloit.doubleentry.data.local.EntryEntity
+import com.soloit.doubleentry.data.local.TransactionEntity
 import com.soloit.doubleentry.data.local.nowMicros
 import com.soloit.doubleentry.data.local.toDomain
 import com.soloit.doubleentry.data.local.withTransaction
@@ -48,15 +49,9 @@ class AssetRepository(
         debitAccountId: String,
         creditAccountId: String,
     ): Asset {
-        if (name.isBlank()) throw LedgerException("Asset name is required.")
-        if (cost <= 0) throw LedgerException("Cost must be a positive amount.")
-        if (usefulLifeMonths <= 0) throw LedgerException("Useful life (months) must be positive.")
-        if (debitAccountId == creditAccountId) throw LedgerException("Debit and credit accounts must differ.")
-
+        validate(name, cost, usefulLifeMonths, debitAccountId, creditAccountId)
         val entity = db.withTransaction {
-            if (accountDao.byId(debitAccountId)?.deletedAt != null) throw LedgerException("The debit account no longer exists.")
-            if (accountDao.byId(creditAccountId)?.deletedAt != null) throw LedgerException("The credit account no longer exists.")
-            if (accountDao.byIds(listOf(debitAccountId, creditAccountId)).size != 2) throw LedgerException("Select both accounts.")
+            requireLiveAccounts(debitAccountId, creditAccountId)
             AssetEntity(
                 id = newId(),
                 name = name.trim(),
@@ -75,7 +70,68 @@ class AssetRepository(
     }
 
     /**
-     * Deletes the asset together with its depreciation postings (the only way to remove them).
+     * What saving these values for asset [id] would do to its posted depreciation, for the
+     * confirmation shown before [updateAsset]. Nothing is written.
+     */
+    suspend fun previewUpdate(
+        id: String,
+        name: String,
+        cost: Long,
+        activationDate: LocalDate,
+        usefulLifeMonths: Int,
+        debitAccountId: String,
+        creditAccountId: String,
+        today: LocalDate = LocalDate.now(),
+    ): WriteoffChanges {
+        validate(name, cost, usefulLifeMonths, debitAccountId, creditAccountId)
+        return db.withTransaction {
+            val entity = assetDao.liveById(id) ?: throw LedgerException("Asset not found.")
+            val updated = entity.edited(name, cost, activationDate, usefulLifeMonths, debitAccountId, creditAccountId, now = entity.updatedAt)
+            planRewrite(entity.toDomain(), updated.toDomain(), today).changes
+        }
+    }
+
+    /**
+     * Changes an asset and rewrites its depreciation to match, past months included: postings that
+     * differ are corrected, months now due are posted and months no longer in the schedule are
+     * deleted. Returns what changed.
+     */
+    suspend fun updateAsset(
+        id: String,
+        name: String,
+        cost: Long,
+        activationDate: LocalDate,
+        usefulLifeMonths: Int,
+        debitAccountId: String,
+        creditAccountId: String,
+        today: LocalDate = LocalDate.now(),
+    ): WriteoffChanges {
+        validate(name, cost, usefulLifeMonths, debitAccountId, creditAccountId)
+        val changes = writeoffLock.withLock {
+            db.withTransaction {
+                requireLiveAccounts(debitAccountId, creditAccountId)
+                val entity = assetDao.liveById(id) ?: throw LedgerException("Asset not found.")
+                val now = nowMicros()
+                val edited = entity.edited(name, cost, activationDate, usefulLifeMonths, debitAccountId, creditAccountId, now)
+                val asset = edited.toDomain()
+                val plan = planRewrite(entity.toDomain(), asset, today)
+                for (txId in plan.removed) ledger.softDeleteTransaction(txId, now)
+                for (slot in plan.due) ensurePosting(asset, slot)
+                assetDao.upsert(
+                    edited.copy(
+                        lastWrittenOffMonth = plan.due.lastOrNull()?.month,
+                        amountWrittenOffCents = plan.due.sumOf { it.amount },
+                    ),
+                )
+                plan.changes
+            }
+        }
+        sync.requestSync()
+        return changes
+    }
+
+    /**
+     * Deletes the asset together with its depreciation postings.
      * Returns the deletion stamp for [LedgerRepository.restoreDeleted].
      */
     suspend fun deleteAsset(id: String): Long {
@@ -128,9 +184,9 @@ class AssetRepository(
     }
 
     /**
-     * Repairs depreciation: every due month gets exactly one live posting (deleted ones are revived,
-     * missing ones re-created) and each asset's totals are reconciled. Returns the number of postings
-     * revived or created.
+     * Repairs depreciation: every due month gets exactly one live posting that matches the asset
+     * (deleted ones are revived, missing ones re-created, stale ones corrected) and each asset's
+     * totals are reconciled. Returns the number of postings revived, created or corrected.
      */
     suspend fun reconcileWriteoffs(today: LocalDate = LocalDate.now()): Int = writeoffLock.withLock {
         var repaired = 0
@@ -177,42 +233,111 @@ class AssetRepository(
             .mapTo(mutableSetOf()) { it.id }
     }
 
-    /** Creates or revives the canonical posting for one schedule slot. Returns true when it changed anything. */
+    /**
+     * Creates, revives or corrects the canonical posting for one schedule slot, so that it matches
+     * the asset as it is now. Returns true when it changed anything.
+     */
     private suspend fun ensurePosting(asset: Asset, slot: Depreciation.Slot): Boolean {
         val txId = DeterministicIds.writeoffTransactionId(asset.id, slot.month)
-        val debitId = DeterministicIds.writeoffEntryId(txId, EntryType.Debit)
-        val creditId = DeterministicIds.writeoffEntryId(txId, EntryType.Credit)
         val existing = transactionDao.byId(txId)
-        when {
-            existing == null -> {
-                ledger.insertTransaction(
-                    TransactionDraft(
-                        id = txId,
-                        date = Depreciation.postingDate(slot.month),
-                        title = Depreciation.title(asset.name),
-                        description = Depreciation.description(slot.month),
-                        lines = listOf(
-                            DraftLine(asset.debitAccountId, slot.amount, EntryType.Debit, id = debitId),
-                            DraftLine(asset.creditAccountId, slot.amount, EntryType.Credit, id = creditId),
-                        ),
-                    ),
-                )
-                return true
-            }
-            existing.deletedAt != null -> {
-                // A tombstone must be revived in place: re-inserting would collide on the primary key.
-                val now = nowMicros()
-                transactionDao.upsert(existing.copy(deletedAt = null, updatedAt = now, isDirty = true))
-                entryDao.replaceOf(
-                    txId,
-                    listOf(
-                        EntryEntity(debitId, txId, asset.debitAccountId, slot.amount, EntryType.Debit.ordinal),
-                        EntryEntity(creditId, txId, asset.creditAccountId, slot.amount, EntryType.Credit.ordinal),
-                    ),
-                )
-                return true
-            }
-            else -> return false
+        if (existing == null) {
+            ledger.insertTransaction(
+                TransactionDraft(
+                    id = txId,
+                    date = Depreciation.postingDate(slot.month),
+                    title = Depreciation.title(asset.name),
+                    description = Depreciation.description(slot.month),
+                    lines = canonicalLines(asset, slot).map { DraftLine(it.accountId, it.amountCents, EntryType.entries[it.entryType], id = it.id) },
+                ),
+            )
+            return true
         }
+        if (existing.deletedAt == null && isCanonical(existing, asset, slot)) return false
+        // Revive or correct in place: re-inserting would collide on the primary key.
+        transactionDao.upsert(
+            existing.copy(
+                date = Depreciation.postingDate(slot.month),
+                title = Depreciation.title(asset.name),
+                description = Depreciation.description(slot.month),
+                deletedAt = null,
+                updatedAt = nowMicros(),
+                isDirty = true,
+            ),
+        )
+        entryDao.replaceOf(txId, canonicalLines(asset, slot))
+        return true
     }
+
+    private suspend fun isCanonical(existing: TransactionEntity, asset: Asset, slot: Depreciation.Slot): Boolean =
+        existing.date == Depreciation.postingDate(slot.month) &&
+            existing.title == Depreciation.title(asset.name) &&
+            existing.description == Depreciation.description(slot.month) &&
+            entryDao.allOf(listOf(existing.id)).toSet() == canonicalLines(asset, slot).toSet()
+
+    private fun canonicalLines(asset: Asset, slot: Depreciation.Slot): List<EntryEntity> {
+        val txId = DeterministicIds.writeoffTransactionId(asset.id, slot.month)
+        return listOf(
+            EntryEntity(DeterministicIds.writeoffEntryId(txId, EntryType.Debit), txId, asset.debitAccountId, slot.amount, EntryType.Debit.ordinal),
+            EntryEntity(DeterministicIds.writeoffEntryId(txId, EntryType.Credit), txId, asset.creditAccountId, slot.amount, EntryType.Credit.ordinal),
+        )
+    }
+
+    private class Rewrite(val due: List<Depreciation.Slot>, val removed: Set<String>, val changes: WriteoffChanges)
+
+    /** How the live postings of [old] have to change for [updated]'s schedule, up to the last completed month. */
+    private suspend fun planRewrite(old: Asset, updated: Asset, today: LocalDate): Rewrite {
+        val lastCompleted = Depreciation.lastCompletedMonth(today)
+        val due = Depreciation.schedule(updated.activationDate, updated.cost, updated.usefulLifeMonths)
+            .filter { it.amount > 0 && it.month <= lastCompleted }
+        val dueIds = due.map { DeterministicIds.writeoffTransactionId(updated.id, it.month) }.toSet()
+        val live = writeoffTransactionEntities(old)
+        val removed = live - dueIds
+        var changed = 0
+        var added = 0
+        for (slot in due) {
+            val existing = transactionDao.byId(DeterministicIds.writeoffTransactionId(updated.id, slot.month))?.takeIf { it.deletedAt == null }
+            when {
+                existing == null -> added++
+                !isCanonical(existing, updated, slot) -> changed++
+            }
+        }
+        return Rewrite(due, removed, WriteoffChanges(changed = changed, added = added, removed = removed.size))
+    }
+
+    private fun validate(name: String, cost: Long, usefulLifeMonths: Int, debitAccountId: String, creditAccountId: String) {
+        if (name.isBlank()) throw LedgerException("Asset name is required.")
+        if (cost <= 0) throw LedgerException("Cost must be a positive amount.")
+        if (usefulLifeMonths <= 0) throw LedgerException("Useful life (months) must be positive.")
+        if (debitAccountId == creditAccountId) throw LedgerException("Debit and credit accounts must differ.")
+    }
+
+    private suspend fun requireLiveAccounts(debitAccountId: String, creditAccountId: String) {
+        if (accountDao.byId(debitAccountId)?.deletedAt != null) throw LedgerException("The debit account no longer exists.")
+        if (accountDao.byId(creditAccountId)?.deletedAt != null) throw LedgerException("The credit account no longer exists.")
+        if (accountDao.byIds(listOf(debitAccountId, creditAccountId)).size != 2) throw LedgerException("Select both accounts.")
+    }
+
+    private fun AssetEntity.edited(
+        name: String,
+        cost: Long,
+        activationDate: LocalDate,
+        usefulLifeMonths: Int,
+        debitAccountId: String,
+        creditAccountId: String,
+        now: Long,
+    ) = copy(
+        name = name.trim(),
+        costCents = cost,
+        activationDate = activationDate,
+        usefulLifeMonths = usefulLifeMonths,
+        debitAccountId = debitAccountId,
+        creditAccountId = creditAccountId,
+        updatedAt = now,
+        isDirty = true,
+    )
+}
+
+/** How many depreciation postings an asset edit corrects, adds and deletes. */
+data class WriteoffChanges(val changed: Int, val added: Int, val removed: Int) {
+    val total: Int get() = changed + added + removed
 }

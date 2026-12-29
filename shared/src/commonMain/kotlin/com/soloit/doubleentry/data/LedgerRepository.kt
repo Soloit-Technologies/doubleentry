@@ -295,13 +295,13 @@ class LedgerRepository(
         db.assets().live().any { transactionId in Depreciation.writeoffIds(it.toDomain()) }
 
     /**
-     * Deletes a transaction. Automatic depreciation postings are owned by their asset and can only
-     * be removed by deleting the asset.
+     * Deletes a transaction. Automatic depreciation postings are owned by their asset and change
+     * only with it.
      */
     suspend fun deleteTransaction(id: String): Long {
         if (isDepreciationTransaction(id)) {
             throw LedgerException(
-                "This is an automatic depreciation posting and cannot be deleted directly. Delete the asset to remove its depreciation.",
+                "This is an automatic depreciation posting and cannot be deleted directly. Edit or delete the asset to change its depreciation.",
             )
         }
         if (periodSourceOf(id) != null) throw LedgerException(PERIOD_POSTING_MESSAGE)
