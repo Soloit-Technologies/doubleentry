@@ -60,6 +60,7 @@ import com.soloit.doubleentry.ui.components.DateField
 import com.soloit.doubleentry.ui.components.IconAvatar
 import com.soloit.doubleentry.ui.components.SectionCard
 import com.soloit.doubleentry.ui.components.SectionHeader
+import com.soloit.doubleentry.ui.components.isLargeFont
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -194,14 +195,14 @@ class AssetEditorViewModel(
 
 /** What the user is asked to confirm before an edit rewrites posted depreciation. */
 internal fun WriteoffChanges.confirmationMessage(): String {
-    fun count(n: Int) = if (n == 1) "1 depreciation transaction" else "$n depreciation transactions"
     val parts = listOfNotNull(
-        changed.takeIf { it > 0 }?.let { "change ${count(it)}" },
-        added.takeIf { it > 0 }?.let { "add ${count(it)}" },
-        removed.takeIf { it > 0 }?.let { "delete ${count(it)}" },
+        changed.takeIf { it > 0 }?.let { "change $it" },
+        added.takeIf { it > 0 }?.let { "add $it" },
+        removed.takeIf { it > 0 }?.let { "delete $it" },
     )
     val list = if (parts.size <= 1) parts.joinToString() else parts.dropLast(1).joinToString(", ") + " and " + parts.last()
-    return "This will $list that have already been posted, so reports for past months will change too."
+    val noun = if (total == 1) "depreciation transaction" else "depreciation transactions"
+    return "This will $list $noun in past months, so reports for those months will change too."
 }
 
 private enum class PickerTarget { Debit, Credit }
@@ -235,8 +236,10 @@ fun AssetEditorScreen(editId: String?, onDone: () -> Unit) {
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
                 modifier = Modifier.fillMaxWidth(),
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                AmountField(form.cost, { v -> vm.update { it.copy(cost = v) } }, "Purchase price", Modifier.weight(1f))
+            val costField = @Composable { modifier: Modifier ->
+                AmountField(form.cost, { v -> vm.update { it.copy(cost = v) } }, "Purchase price", modifier)
+            }
+            val lifeField = @Composable { modifier: Modifier ->
                 OutlinedTextField(
                     value = form.usefulLifeMonths,
                     onValueChange = { v -> vm.update { it.copy(usefulLifeMonths = v.filter(Char::isDigit)) } },
@@ -244,8 +247,18 @@ fun AssetEditorScreen(editId: String?, onDone: () -> Unit) {
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                     supportingText = form.months?.let { { Text(formatYears(it)) } },
-                    modifier = Modifier.weight(1f),
+                    modifier = modifier,
                 )
+            }
+            if (isLargeFont()) {
+                // Side by side, the labels and the price would be cut off.
+                costField(Modifier.fillMaxWidth())
+                lifeField(Modifier.fillMaxWidth())
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    costField(Modifier.weight(1f))
+                    lifeField(Modifier.weight(1f))
+                }
             }
             DateField("In use since", form.activationDate, { d -> vm.update { it.copy(activationDate = d) } }, Modifier.fillMaxWidth())
 
