@@ -112,7 +112,13 @@ fun TransactionEditor(vm: TransactionEditorViewModel, onClose: () -> Unit) {
                         header = { Text("Title") },
                     )
                 }
-                DateField(state.form.date, vm::setDate, Modifier.width(170.dp), header = "Date")
+                DateField(state.form.date, vm::setDate, Modifier.width(170.dp), header = "Date", enabled = !state.textOnly)
+            }
+            if (state.textOnly) {
+                Text(
+                    "This transaction belongs to an invoice or an asset, which keeps its date and amounts. Only its title and description can be changed here.",
+                    color = FluentTheme.colors.text.text.secondary,
+                )
             }
             if (state.suggestions.isNotEmpty()) {
                 Card(Modifier.fillMaxWidth()) {
@@ -154,7 +160,7 @@ fun TransactionEditor(vm: TransactionEditorViewModel, onClose: () -> Unit) {
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Button(onClick = vm.lines::add) { Icon(Icons.Regular.Add, null); Text("Add line") }
+                Button(onClick = vm.lines::add, disabled = state.textOnly) { Icon(Icons.Regular.Add, null); Text("Add line") }
                 Spacer(Modifier.weight(1f))
                 Balance(state.lines)
             }

@@ -55,6 +55,9 @@ class InvoiceDetailViewModel(
     /** Pays [amount] (everything left when null or equal to it). */
     fun pay(accountId: String, date: LocalDate, amount: Long?) = run { invoices.recordPayment(id, accountId, date, amount) }
     fun updatePaidDate(date: LocalDate) = run { invoices.updatePaidDate(id, date) }
+
+    /** Deletes a payment's transaction; when it settled the invoice, the invoice is unpaid again. */
+    fun undoPayment(paymentTransactionId: String) = run { invoices.undoPayment(id, paymentTransactionId) }
     fun delete() = run {
         val title = state.value.booking?.title
         val stamp = invoices.deleteInvoice(id)

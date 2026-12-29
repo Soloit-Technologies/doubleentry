@@ -22,13 +22,11 @@ import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -55,6 +53,8 @@ import com.soloit.doubleentry.ui.components.SectionCard
 import com.soloit.doubleentry.ui.components.TextAndFigures
 import com.soloit.doubleentry.ui.components.isLargeFont
 import com.soloit.doubleentry.ui.components.scrollItemToTop
+import com.soloit.doubleentry.ui.components.BarAction
+import com.soloit.doubleentry.ui.components.OverflowTopAppBar
 import com.soloit.doubleentry.ui.theme.tabular
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
@@ -73,9 +73,9 @@ fun AssetsScreen(onOpen: (String) -> Unit, onNew: () -> Unit, onOpenSettings: ()
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         contentWindowInsets = WindowInsets(0),
         topBar = {
-            TopAppBar(
-                title = { Text("Assets") },
-                actions = { IconButton(onClick = onOpenSettings) { Icon(Icons.Rounded.Settings, "Settings") } },
+            OverflowTopAppBar(
+                title = "Assets",
+                actions = listOf(BarAction("Settings", Icons.Rounded.Settings, onClick = onOpenSettings)),
                 scrollBehavior = scroll,
             )
         },

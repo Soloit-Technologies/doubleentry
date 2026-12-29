@@ -22,12 +22,10 @@ import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -53,6 +51,8 @@ import com.soloit.doubleentry.ui.components.StatusChip
 import com.soloit.doubleentry.ui.components.TextAndFigures
 import com.soloit.doubleentry.ui.components.isLargeFont
 import com.soloit.doubleentry.ui.components.scrollItemToTop
+import com.soloit.doubleentry.ui.components.BarAction
+import com.soloit.doubleentry.ui.components.OverflowTopAppBar
 import com.soloit.doubleentry.ui.theme.AppTheme
 import kotlinx.coroutines.launch
 
@@ -84,9 +84,9 @@ fun InvoicesScreen(onOpen: (String) -> Unit, onNew: () -> Unit, onOpenSettings: 
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         contentWindowInsets = WindowInsets(0),
         topBar = {
-            TopAppBar(
-                title = { Text("Invoices") },
-                actions = { IconButton(onClick = onOpenSettings) { Icon(Icons.Rounded.Settings, "Settings") } },
+            OverflowTopAppBar(
+                title = "Invoices",
+                actions = listOf(BarAction("Settings", Icons.Rounded.Settings, onClick = onOpenSettings)),
                 scrollBehavior = scroll,
             )
         },

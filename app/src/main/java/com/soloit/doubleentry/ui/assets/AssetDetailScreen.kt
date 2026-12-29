@@ -22,7 +22,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -52,6 +51,8 @@ import com.soloit.doubleentry.ui.components.MessageDialog
 import com.soloit.doubleentry.ui.components.MoneyText
 import com.soloit.doubleentry.ui.components.SectionCard
 import com.soloit.doubleentry.ui.components.SectionHeader
+import com.soloit.doubleentry.ui.components.BarAction
+import com.soloit.doubleentry.ui.components.OverflowTopAppBar
 
 @Composable
 fun AssetDetailScreen(assetId: String, onBack: () -> Unit, onEdit: () -> Unit, onOpenTransaction: (String) -> Unit) {
@@ -64,13 +65,13 @@ fun AssetDetailScreen(assetId: String, onBack: () -> Unit, onEdit: () -> Unit, o
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(state.asset?.name ?: "Asset") },
+            OverflowTopAppBar(
+                title = state.asset?.name ?: "Asset",
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } },
-                actions = {
+                actions = buildList {
                     if (state.asset != null) {
-                        IconButton(onClick = onEdit) { Icon(Icons.Rounded.Edit, "Edit asset") }
-                        IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Rounded.DeleteOutline, "Delete asset") }
+                        add(BarAction("Edit asset", Icons.Rounded.Edit, priority = 1, onClick = onEdit))
+                        add(BarAction("Delete asset", Icons.Rounded.DeleteOutline) { confirmDelete = true })
                     }
                 },
             )
