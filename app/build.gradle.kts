@@ -49,7 +49,10 @@ fun signing(key: String, env: String): String? = keystoreProperties.getProperty(
 
 android {
     namespace = "com.soloit.doubleentry"
-    compileSdk = 37
+    // Compose 1.13 needs the 37.1 APIs to compile against.
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         applicationId = "com.soloit.doubleentry"

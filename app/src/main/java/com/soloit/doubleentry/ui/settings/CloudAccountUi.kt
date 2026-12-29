@@ -15,8 +15,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.CloudDone
@@ -30,6 +32,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedSecureTextField
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -47,8 +50,6 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -142,12 +143,12 @@ internal fun EmailSignIn(
     label: String = "Sign in",
 ) {
     var address by rememberSaveable { mutableStateOf(email) }
-    var password by remember { mutableStateOf("") }
+    val password = remember { TextFieldState() }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
 
     fun signIn() {
-        if (address.isBlank() || password.isEmpty()) {
+        if (address.isBlank() || password.text.isEmpty()) {
             error = "Enter your email and password."
             return
         }
@@ -155,8 +156,8 @@ internal fun EmailSignIn(
         error = null
         scope.launch {
             try {
-                onQuestion(sync.signIn(address, password))
-                password = ""
+                onQuestion(sync.signIn(address, password.text.toString()))
+                password.clearText()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -176,7 +177,7 @@ internal fun EmailSignIn(
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
             modifier = Modifier.fillMaxWidth(),
         )
-        PasswordField(password, { password = it }, onDone = ::signIn)
+        PasswordField(password, onDone = ::signIn)
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         Button(onClick = ::signIn, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
             if (busy) {
@@ -189,21 +190,19 @@ internal fun EmailSignIn(
 }
 
 @Composable
-private fun PasswordField(value: String, onValueChange: (String) -> Unit, onDone: () -> Unit) {
+private fun PasswordField(state: TextFieldState, onDone: () -> Unit) {
     var showPassword by remember { mutableStateOf(false) }
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
+    OutlinedSecureTextField(
+        state = state,
         label = { Text("Password") },
-        singleLine = true,
-        visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+        textObfuscationMode = if (showPassword) TextObfuscationMode.Visible else TextObfuscationMode.Hidden,
         trailingIcon = {
             IconButton(onClick = { showPassword = !showPassword }) {
                 Icon(if (showPassword) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility, if (showPassword) "Hide password" else "Show password")
             }
         },
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = { onDone() }),
+        onKeyboardAction = { onDone() },
         modifier = Modifier.fillMaxWidth(),
     )
 }

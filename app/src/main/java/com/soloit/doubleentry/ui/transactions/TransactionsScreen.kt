@@ -16,11 +16,9 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -46,6 +44,8 @@ import com.soloit.doubleentry.ui.components.ScreenPadding
 import com.soloit.doubleentry.ui.components.SearchField
 import com.soloit.doubleentry.ui.components.TextAndFigures
 import com.soloit.doubleentry.ui.components.isLargeFont
+import com.soloit.doubleentry.ui.components.BarAction
+import com.soloit.doubleentry.ui.components.OverflowTopAppBar
 
 @Composable
 fun TransactionsScreen(onOpen: (String) -> Unit, onNew: () -> Unit, onOpenSettings: () -> Unit) {
@@ -57,9 +57,9 @@ fun TransactionsScreen(onOpen: (String) -> Unit, onNew: () -> Unit, onOpenSettin
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         contentWindowInsets = WindowInsets(0),
         topBar = {
-            TopAppBar(
-                title = { Text("Activity") },
-                actions = { IconButton(onClick = onOpenSettings) { Icon(Icons.Rounded.Settings, "Settings") } },
+            OverflowTopAppBar(
+                title = "Activity",
+                actions = listOf(BarAction("Settings", Icons.Rounded.Settings, onClick = onOpenSettings)),
                 scrollBehavior = scroll,
             )
         },

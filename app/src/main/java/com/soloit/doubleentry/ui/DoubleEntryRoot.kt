@@ -277,6 +277,7 @@ fun DoubleEntryRoot(container: AppContainer, launchRequest: LaunchRequest? = nul
                         onRepeat = { nav.navigate(RecurringEditorRoute(fromTransactionId = id)) },
                         onOpenRecurring = { nav.navigate(RecurringEditorRoute(ruleId = it)) },
                         onOpenTransaction = { nav.navigate(TransactionDetailRoute(it)) },
+                        onOpenInvoice = { nav.navigate(InvoiceDetailRoute(it)) },
                         onOpenAccount = { accountId, date -> nav.navigate(AccountLedgerRoute(accountId, date.year, date.monthValue, focusTransactionId = id)) },
                     )
                 }

@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.Icons
@@ -389,16 +390,33 @@ fun LoadingState(modifier: Modifier = Modifier) {
     }
 }
 
-/** Pill-shaped status label. */
+/** Shape of a [StatusChip] with `wrap`: pill-like on one line, and its text stays clear of the corners on more. */
+val WrappingChipShape = RoundedCornerShape(12.dp)
+
+/**
+ * Pill-shaped status label. With [wrap] the text wraps instead of being cut short, for labels whose
+ * end matters (such as a name) and that can outgrow one line at large font sizes.
+ */
 @Composable
-fun StatusChip(text: String, container: Color, content: Color, modifier: Modifier = Modifier, icon: ImageVector? = null) {
-    Surface(modifier = modifier, shape = CircleShape, color = container, contentColor = content) {
+fun StatusChip(
+    text: String,
+    container: Color,
+    content: Color,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    wrap: Boolean = false,
+) {
+    Surface(modifier = modifier, shape = if (wrap) WrappingChipShape else CircleShape, color = container, contentColor = content) {
         Row(Modifier.padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) {
                 Icon(icon, null, modifier = Modifier.size(14.dp))
                 Spacer(Modifier.width(4.dp))
             }
-            Text(text, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (wrap) {
+                Text(text, style = MaterialTheme.typography.labelMedium)
+            } else {
+                Text(text, style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 }

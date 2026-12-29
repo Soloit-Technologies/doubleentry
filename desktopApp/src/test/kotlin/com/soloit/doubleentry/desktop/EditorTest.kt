@@ -3,6 +3,7 @@ package com.soloit.doubleentry.desktop
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
@@ -11,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import com.soloit.doubleentry.desktop.ui.DesktopTheme
@@ -68,5 +70,41 @@ class EditorTest {
         assertEquals(1250L, saved.totalDebits)
         assertEquals(expense.id, saved.entries.single { it.type == EntryType.Debit }.account.id)
         assertEquals(checking.id, saved.entries.single { it.type == EntryType.Credit }.account.id)
+    }
+
+    @Test
+    fun anInvoiceBookingOnlyLetsItsTextChange() = runDesktopComposeUiTest(900, 700) {
+        val core = desktop.core
+        val accounts = runBlocking { core.ledger.getAccounts() }
+        val payables = accounts.first { it.type == com.soloit.doubleentry.domain.AccountType.Liability }
+        val expense = accounts.first { it.type == com.soloit.doubleentry.domain.AccountType.Expense }
+        val day = java.time.LocalDate.of(2026, 9, 1)
+        val booking = com.soloit.doubleentry.domain.TransactionDraft(
+            day,
+            "Electricity",
+            "",
+            listOf(
+                com.soloit.doubleentry.domain.DraftLine(expense.id, 500_00, EntryType.Debit),
+                com.soloit.doubleentry.domain.DraftLine(payables.id, 500_00, EntryType.Credit),
+            ),
+        )
+        val invoice = runBlocking { core.invoices.createInvoice(500_00, day, day.plusDays(30), booking) }
+        val vm = TransactionEditorViewModel(core.ledger, core.reconciliations, TransactionEditorRoute(editId = invoice.bookingTransactionId))
+        var closed = false
+        setContent {
+            CompositionLocalProvider(LocalApp provides desktop.state) {
+                DesktopTheme(dark = false) { TransactionEditor(vm, onClose = { closed = true }) }
+            }
+        }
+        waitUntil(timeoutMillis = 5_000) { vm.state.value.textOnly }
+
+        onNodeWithTag("debit-0").assertIsNotEnabled()
+        onNodeWithTag("title").performTextReplacement("Electricity, September")
+        onNodeWithText("Save").performClick()
+        waitUntil(timeoutMillis = 5_000) { closed }
+
+        val saved = runBlocking { core.ledger.getTransaction(invoice.bookingTransactionId)!! }
+        assertEquals("Electricity, September", saved.title)
+        assertEquals(500_00L, saved.totalDebits)
     }
 }

@@ -23,6 +23,9 @@ import com.soloit.doubleentry.domain.reports.NetWorthCalculator
 import com.soloit.doubleentry.domain.reports.NetWorthTrend
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.json.Json
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -221,6 +224,9 @@ class LedgerRepository(
         return tx.toDomain(entryDao.liveOf(id).map { it.toDomain() })
     }
 
+    /** True when [id] is a transaction that has not been deleted. */
+    suspend fun isLiveTransaction(id: String): Boolean = transactionDao.byId(id)?.let { it.deletedAt == null } == true
+
     /** Transactions ordered by date, optionally restricted to those touching [accountId]. */
     suspend fun getTransactions(
         from: LocalDate = LocalDate.of(1, 1, 1),
@@ -270,12 +276,49 @@ class LedgerRepository(
         return id
     }
 
-    /** Replaces the header and lines of an existing transaction; they sync as one. */
+    /**
+     * Replaces the header and lines of an existing transaction; they sync as one. Postings the app
+     * made for an invoice, an asset or a period are changed through what made them.
+     */
     suspend fun updateTransaction(id: String, draft: TransactionDraft) {
         if (periodSourceOf(id) != null) throw LedgerException(PERIOD_POSTING_MESSAGE)
+        if (isDepreciationTransaction(id)) throw LedgerException(DEPRECIATION_MESSAGE)
+        if (invoiceOf(id) != null) throw LedgerException(INVOICE_MESSAGE)
         db.withTransaction { replaceTransaction(id, draft) }
         sync.requestSync()
     }
+
+    /**
+     * Changes only the title and description. Neither affects an amount, so this is allowed for
+     * invoice and depreciation postings too.
+     */
+    suspend fun updateTransactionText(id: String, title: String, description: String) {
+        if (title.isBlank()) throw LedgerException("Transaction must have a title.")
+        db.withTransaction {
+            val existing = transactionDao.byId(id)?.takeIf { it.deletedAt == null } ?: throw LedgerException("Transaction not found.")
+            transactionDao.upsert(existing.copy(title = title.trim(), description = description.trim(), updatedAt = nowMicros(), isDirty = true))
+        }
+        sync.requestSync()
+    }
+
+    /**
+     * The live invoice that [transactionId] books or pays (in full or as an instalment), if any.
+     * Such a transaction is changed through its invoice, which would otherwise disagree with it.
+     */
+    suspend fun invoiceOf(transactionId: String): String? {
+        db.invoices().live()
+            .firstOrNull { it.bookingTransactionId == transactionId || it.paymentTransactionId == transactionId }
+            ?.let { return it.id }
+        val prefix = SettingsRepository.Keys.INVOICE_PAYMENTS_PREFIX
+        val invoiceId = db.settings().liveWithPrefix(prefix)
+            .firstOrNull { setting -> transactionId in decodeIds(setting.value) }
+            ?.key?.removePrefix(prefix)
+            ?: return null
+        return invoiceId.takeIf { db.invoices().liveById(it) != null }
+    }
+
+    private fun decodeIds(raw: String): List<String> =
+        runCatching { Json.decodeFromString(ListSerializer(String.serializer()), raw) }.getOrDefault(emptyList())
 
     internal suspend fun replaceTransaction(id: String, draft: TransactionDraft) {
         TransactionValidator.validate(draft)
@@ -296,15 +339,12 @@ class LedgerRepository(
 
     /**
      * Deletes a transaction. Automatic depreciation postings are owned by their asset and can only
-     * be removed by deleting the asset.
+     * be removed by deleting the asset; invoice postings go with their invoice or its payment.
      */
     suspend fun deleteTransaction(id: String): Long {
-        if (isDepreciationTransaction(id)) {
-            throw LedgerException(
-                "This is an automatic depreciation posting and cannot be deleted directly. Delete the asset to remove its depreciation.",
-            )
-        }
+        if (isDepreciationTransaction(id)) throw LedgerException(DEPRECIATION_MESSAGE)
         if (periodSourceOf(id) != null) throw LedgerException(PERIOD_POSTING_MESSAGE)
+        if (invoiceOf(id) != null) throw LedgerException(INVOICE_MESSAGE)
         val now = nowMicros()
         db.withTransaction { softDeleteTransaction(id, now) }
         sync.requestSync()
@@ -367,5 +407,9 @@ class LedgerRepository(
 
         private const val PERIOD_POSTING_MESSAGE =
             "This posting moves a share of a transaction spread over a period. Edit or delete that transaction instead."
+        private const val DEPRECIATION_MESSAGE =
+            "This is an automatic depreciation posting. It changes with its asset; delete the asset to remove its depreciation."
+        private const val INVOICE_MESSAGE =
+            "This transaction belongs to an invoice. Change the invoice instead: edit it, undo the payment or delete the invoice."
     }
 }
