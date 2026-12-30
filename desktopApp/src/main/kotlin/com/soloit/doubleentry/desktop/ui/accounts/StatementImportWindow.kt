@@ -115,6 +115,9 @@ private fun ImportContent(state: StatementImportUiState, vm: StatementImportView
             BalanceCheck(state)
         }
         Columns(state, vm::setColumns)
+        if (state.newRows.size > 1) {
+            Button(onClick = vm::toggleAll) { Text(if (state.toImport.isEmpty()) "Tick all" else "Untick all") }
+        }
 
         Layer(Modifier.weight(1f).fillMaxWidth()) {
             val columns = remember(others) {
