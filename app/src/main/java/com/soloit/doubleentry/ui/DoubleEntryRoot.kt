@@ -59,6 +59,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -115,7 +116,8 @@ import kotlin.reflect.KClass
 @Serializable data class AccountEditorRoute(val accountId: String? = null)
 /** Imports the bank statement file at [uri] (a document picked by the user) into [accountId]. */
 @Serializable data class StatementImportRoute(val accountId: String, val uri: String)
-@Serializable data class TransactionDetailRoute(val id: String)
+/** [ledgerMonth]: when opened from an account's ledger, the month the transaction was in then, such as "2026-12". */
+@Serializable data class TransactionDetailRoute(val id: String, val ledgerMonth: String? = null)
 @Serializable data class InvoiceDetailRoute(val id: String)
 @Serializable data class InvoiceEditorRoute(val editId: String? = null)
 @Serializable data class AssetDetailRoute(val id: String)
@@ -246,7 +248,7 @@ fun DoubleEntryRoot(container: AppContainer, launchRequest: LaunchRequest? = nul
                         route = route,
                         onBack = back,
                         onEdit = { nav.navigate(AccountEditorRoute(route.accountId)) },
-                        onOpenTransaction = { nav.navigate(TransactionDetailRoute(it)) },
+                        onOpenTransaction = { id, date -> nav.openTransaction(id, ledgerMonth = YearMonth.from(date)) },
                         onNewTransaction = { date -> nav.navigate(TransactionEditorRoute(accountId = route.accountId, date = date.toString())) },
                         onImportStatement = { uri -> nav.navigate(StatementImportRoute(route.accountId, uri.toString())) },
                     )
@@ -276,9 +278,9 @@ fun DoubleEntryRoot(container: AppContainer, launchRequest: LaunchRequest? = nul
                         onDuplicate = { nav.navigate(TransactionEditorRoute(duplicateId = id)) },
                         onRepeat = { nav.navigate(RecurringEditorRoute(fromTransactionId = id)) },
                         onOpenRecurring = { nav.navigate(RecurringEditorRoute(ruleId = it)) },
-                        onOpenTransaction = { nav.navigate(TransactionDetailRoute(it)) },
-                        onOpenInvoice = { nav.navigate(InvoiceDetailRoute(it)) },
-                        onOpenAccount = { accountId, date -> nav.navigate(AccountLedgerRoute(accountId, date.year, date.monthValue, focusTransactionId = id)) },
+                        onOpenTransaction = { nav.openTransaction(it) },
+                        onOpenInvoice = { nav.openInvoice(it) },
+                        onOpenAccount = { accountId, date -> nav.openLedgerOf(accountId, id, YearMonth.from(date)) },
                     )
                 }
                 composable<TransactionEditorRoute> { e -> TransactionEditorScreen(e.toRoute<TransactionEditorRoute>(), onDone = back) }
@@ -307,7 +309,7 @@ fun DoubleEntryRoot(container: AppContainer, launchRequest: LaunchRequest? = nul
                         invoiceId = id,
                         onBack = back,
                         onEdit = { nav.navigate(InvoiceEditorRoute(id)) },
-                        onOpenTransaction = { nav.navigate(TransactionDetailRoute(it)) },
+                        onOpenTransaction = { nav.openTransaction(it) },
                     )
                 }
                 composable<InvoiceEditorRoute> { e -> InvoiceEditorScreen(e.toRoute<InvoiceEditorRoute>().editId, onDone = back) }
@@ -402,3 +404,34 @@ private fun NavHostController.navigateTopLevel(route: Any) = navigate(route) {
     launchSingleTop = true
     restoreState = true
 }
+
+// ---- Links between detail screens -----------------------------------------------------------
+
+// Transactions, account ledgers and invoices link to each other. Following a link back to the screen
+// it was reached from returns there, so going back and forth doesn't pile up copies to back out of.
+
+internal fun NavHostController.openTransaction(id: String, ledgerMonth: YearMonth? = null) {
+    if (!returnTo<TransactionDetailRoute> { it.id == id }) navigate(TransactionDetailRoute(id, ledgerMonth?.toString()))
+}
+
+internal fun NavHostController.openInvoice(id: String) {
+    if (!returnTo<InvoiceDetailRoute> { it.id == id }) navigate(InvoiceDetailRoute(id))
+}
+
+/** Opens the ledger of [accountId] at [transactionId], the transaction being viewed, which is dated in [month]. */
+internal fun NavHostController.openLedgerOf(accountId: String, transactionId: String, month: YearMonth) {
+    // The second tap of a double tap comes when the ledger is already open.
+    if (!currentBackStackEntry.shows<TransactionDetailRoute> { it.id == transactionId }) return
+    // A ledger the transaction has since been moved out of doesn't list it any more, so it isn't returned to.
+    val listed = currentBackStackEntry.shows<TransactionDetailRoute> { it.ledgerMonth == month.toString() }
+    if (!listed || !returnTo<AccountLedgerRoute> { it.accountId == accountId }) {
+        navigate(AccountLedgerRoute(accountId, month.year, month.monthValue, focusTransactionId = transactionId))
+    }
+}
+
+/** Goes back if the screen beneath is a [T] that [matches]. Returns whether such a screen is now open, or already was. */
+private inline fun <reified T : Any> NavHostController.returnTo(matches: (T) -> Boolean): Boolean =
+    currentBackStackEntry.shows(matches) || (previousBackStackEntry.shows(matches) && popBackStack())
+
+private inline fun <reified T : Any> NavBackStackEntry?.shows(matches: (T) -> Boolean): Boolean =
+    this != null && destination.hasRoute<T>() && matches(toRoute<T>())
