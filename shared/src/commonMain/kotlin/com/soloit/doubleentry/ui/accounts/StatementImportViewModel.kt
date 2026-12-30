@@ -56,7 +56,12 @@ data class NewRowUi(
     val description: String = "",
     /** The invoice this row pays; it is then booked as that invoice's payment instead of with [lines]. */
     val invoice: OpenInvoiceUi? = null,
+    /** How many accounts the other side of the booking is spread over; 0 when it pays an invoice or has no account yet. */
+    val counterAccounts: Int = 0,
 ) {
+    /** [counter] names only the first account, so the row is marked as split. */
+    val isSplit: Boolean get() = counterAccounts > 1
+
     val isBooked: Boolean get() = lines != null || invoice != null
 
     /** Made in the booking editor (split, described or spread over a period), so a tap reopens the editor instead of the account picker. */
@@ -233,7 +238,7 @@ class StatementImportViewModel(
             }
             NewRowUi(
                 n.line.row, n.line.date, n.line.text, n.line.amount, n.line.row !in excluded, lines, counter,
-                booking?.description.orEmpty(), invoice,
+                booking?.description.orEmpty(), invoice, lines?.let { counterAccountIds(it).size } ?: 0,
             )
         }.sortedWith(compareByDescending<NewRowUi> { it.date }.thenBy { it.row })
         val closing = analyzed?.read?.lines?.let(BankStatement::closingBalance)
@@ -264,8 +269,10 @@ class StatementImportViewModel(
         )
     }
 
+    private fun counterAccountIds(lines: List<DraftLine>): List<String> = lines.map { it.accountId }.filter { it != accountId }.distinct()
+
     private fun counterLabel(lines: List<DraftLine>, accounts: Map<String, Account>): String {
-        val names = lines.filter { it.accountId != accountId }.map { accounts[it.accountId]?.name ?: "Unknown account" }.distinct()
+        val names = counterAccountIds(lines).map { accounts[it]?.name ?: "Unknown account" }
         val label = when (names.size) {
             0 -> "—"
             1 -> names[0]
