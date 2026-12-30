@@ -92,7 +92,8 @@ fun AccountLedgerScreen(
     route: AccountLedgerRoute,
     onBack: () -> Unit,
     onEdit: () -> Unit,
-    onOpenTransaction: (String) -> Unit,
+    /** Opens a transaction, given its id and date. */
+    onOpenTransaction: (String, LocalDate) -> Unit,
     /** Starts a new transaction on this account, dated within the month being viewed. */
     onNewTransaction: (LocalDate) -> Unit,
     /** Opens the bank statement file the user picked for import into this account. */
@@ -243,7 +244,7 @@ fun AccountLedgerScreen(
                 }
             }
             itemsIndexed(state.rows, key = { _, r -> r.transactionId }) { index, row ->
-                GroupedItem(index, state.rows.size, onClick = { onOpenTransaction(row.transactionId) }) {
+                GroupedItem(index, state.rows.size, onClick = { onOpenTransaction(row.transactionId, row.date) }) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         TextAndFigures(
                             figures = {
