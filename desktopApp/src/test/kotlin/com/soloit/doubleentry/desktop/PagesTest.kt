@@ -12,6 +12,10 @@ import com.soloit.doubleentry.desktop.ui.Section
 import com.soloit.doubleentry.desktop.ui.accounts.DiskStatementFile
 import com.soloit.doubleentry.desktop.ui.accounts.StatementImport
 import com.soloit.doubleentry.desktop.ui.transactions.TransactionEditor
+import com.soloit.doubleentry.domain.AccountType
+import com.soloit.doubleentry.domain.DraftLine
+import com.soloit.doubleentry.domain.EntryType
+import com.soloit.doubleentry.domain.TransactionDraft
 import com.soloit.doubleentry.ui.TransactionEditorRoute
 import com.soloit.doubleentry.ui.accounts.StatementImportViewModel
 import com.soloit.doubleentry.ui.transactions.TransactionEditorViewModel
@@ -74,6 +78,16 @@ class PagesTest {
         val editor = TransactionEditorViewModel(core.ledger, core.reconciliations, TransactionEditorRoute(accountId = checking, date = LocalDate.now().toString()))
         render("editor", 820, 640) { TransactionEditor(editor, onClose = {}) }
 
+        // An earlier booking split over two accounts, which the import suggests again for the same text.
+        kotlinx.coroutines.runBlocking {
+            val (first, second) = core.ledger.getAccounts().filter { it.type == AccountType.Expense }.map { it.id }
+            core.ledger.post(
+                TransactionDraft(
+                    LocalDate.now().minusMonths(2), "Spotify", "",
+                    listOf(DraftLine(first, 80_00, EntryType.Debit), DraftLine(second, 39_00, EntryType.Debit), DraftLine(checking, 119_00, EntryType.Credit)),
+                ),
+            )
+        }
         val csv = File.createTempFile("statement", ".csv").apply {
             writeText(
                 """
@@ -89,6 +103,9 @@ class PagesTest {
         render("import", 1100, 760) { StatementImport(import, onClose = {}) }
 
         kotlinx.coroutines.runBlocking {
+            val rows = import.state.first { it.newRows.size == 3 }.newRows
+            assertEquals(listOf("Spotify"), rows.filter { it.isSplit }.map { it.text })
+            assertEquals(2, rows.single { it.isSplit }.counterAccounts)
             assertEquals(3, import.state.first { it.newRows.size == 3 }.toImport.size)
             import.toggleAll()
             val row = import.state.first { it.toImport.isEmpty() }.newRows.first().row

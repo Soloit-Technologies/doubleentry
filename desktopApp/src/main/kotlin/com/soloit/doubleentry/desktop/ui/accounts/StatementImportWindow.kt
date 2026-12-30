@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -50,8 +51,11 @@ import io.github.composefluent.component.AccentButton
 import io.github.composefluent.component.Button
 import io.github.composefluent.component.CheckBox
 import io.github.composefluent.component.ComboBox
+import io.github.composefluent.component.Icon
 import io.github.composefluent.component.ProgressRing
 import io.github.composefluent.component.Text
+import io.github.composefluent.icons.Icons
+import io.github.composefluent.icons.regular.ArrowSplit
 import java.awt.Dimension
 import java.io.File
 import java.io.InputStream
@@ -129,6 +133,10 @@ private fun ImportContent(state: StatementImportUiState, vm: StatementImportView
                     TableColumn("Booked against", weight = 1f) { row ->
                         when {
                             row.invoice != null -> CellText("Pays ${row.invoice!!.title}")
+                            row.isSplit -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Icon(Icons.Regular.ArrowSplit, "Split across ${row.counterAccounts} accounts", Modifier.size(16.dp))
+                                CellText(row.counter.orEmpty())
+                            }
                             row.isDetailed -> CellText(row.counter.orEmpty())
                             else -> {
                                 val counterId = row.lines?.firstOrNull { it.accountId != state.account?.id }?.accountId
