@@ -262,11 +262,7 @@ private fun AmountSignsSection() {
             signs.liabilitiesAsMoneyOut, { preferences.setAmountSigns(signs.copy(liabilitiesAsMoneyOut = it)) },
             text = "Liabilities: show card purchases as negative and repayments as positive",
         )
-        Switcher(
-            signs.expensesAsMoneyOut, { preferences.setAmountSigns(signs.copy(expensesAsMoneyOut = it)) },
-            text = "Expenses: show spending as negative and refunds as positive",
-        )
-        Secondary("The accounts list and each account's transactions change. Reports keep debts and costs as positive amounts.")
+        Secondary("The accounts list and each account's transactions change. Reports keep debts as positive amounts.")
     }
 }
 

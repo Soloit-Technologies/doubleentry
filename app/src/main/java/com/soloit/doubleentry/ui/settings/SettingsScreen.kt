@@ -32,7 +32,6 @@ import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PrivacyTip
-import androidx.compose.material.icons.rounded.ShoppingCart
 import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
@@ -260,24 +259,13 @@ fun SettingsScreen(
             item { SectionHeader("Amounts in accounts") }
             item {
                 fun setLiabilities(on: Boolean) = container.preferences.setAmountSigns(signs.copy(liabilitiesAsMoneyOut = on))
-                fun setExpenses(on: Boolean) = container.preferences.setAmountSigns(signs.copy(expensesAsMoneyOut = on))
-                Column {
-                    GroupedItem(0, 2, onClick = { setLiabilities(!signs.liabilitiesAsMoneyOut) }) {
-                        SettingRow(
-                            icon = Icons.Rounded.CreditCard,
-                            title = "Liabilities: purchases as negative",
-                            subtitle = "Card purchases show as minus, repayments as plus",
-                            trailing = { Switch(checked = signs.liabilitiesAsMoneyOut, onCheckedChange = ::setLiabilities) },
-                        )
-                    }
-                    GroupedItem(1, 2, onClick = { setExpenses(!signs.expensesAsMoneyOut) }) {
-                        SettingRow(
-                            icon = Icons.Rounded.ShoppingCart,
-                            title = "Expenses: spending as negative",
-                            subtitle = "Spending shows as minus, refunds as plus",
-                            trailing = { Switch(checked = signs.expensesAsMoneyOut, onCheckedChange = ::setExpenses) },
-                        )
-                    }
+                GroupedItem(0, 1, onClick = { setLiabilities(!signs.liabilitiesAsMoneyOut) }) {
+                    SettingRow(
+                        icon = Icons.Rounded.CreditCard,
+                        title = "Liabilities: purchases as negative",
+                        subtitle = "Card purchases show as minus, repayments as plus",
+                        trailing = { Switch(checked = signs.liabilitiesAsMoneyOut, onCheckedChange = ::setLiabilities) },
+                    )
                 }
             }
 

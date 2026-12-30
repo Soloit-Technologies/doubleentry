@@ -21,7 +21,7 @@ class AmountSignsTest {
     private val repayment = tx(Entry("3", card, 250_00, EntryType.Debit), Entry("4", bank, 250_00, EntryType.Credit))
 
     @Test
-    fun byDefaultCardPurchasesAreNegativeAndSpendingPositive() {
+    fun cardPurchasesAreNegativeByDefaultAndSpendingStaysPositive() {
         val signs = AmountSigns()
         assertEquals(-250_00L, signs.shown(card.type, purchase.signedAmountFor(card)))
         assertEquals(250_00L, signs.shown(card.type, repayment.signedAmountFor(card)))
@@ -29,16 +29,15 @@ class AmountSignsTest {
     }
 
     @Test
-    fun eachTypeCanBeSwitchedOnItsOwn() {
-        val signs = AmountSigns(liabilitiesAsMoneyOut = false, expensesAsMoneyOut = true)
+    fun switchedOffCardsKeepTheirNormalSide() {
+        val signs = AmountSigns(liabilitiesAsMoneyOut = false)
         assertEquals(250_00L, signs.shown(card.type, purchase.signedAmountFor(card)))
-        assertEquals(-250_00L, signs.shown(groceries.type, purchase.signedAmountFor(groceries)))
     }
 
     @Test
     fun otherAccountTypesKeepTheirNormalSide() {
-        val signs = AmountSigns(liabilitiesAsMoneyOut = true, expensesAsMoneyOut = true)
-        for (type in listOf(AccountType.Asset, AccountType.Equity, AccountType.Revenue)) assertEquals(100L, signs.shown(type, 100L))
+        val signs = AmountSigns()
+        for (type in listOf(AccountType.Asset, AccountType.Equity, AccountType.Revenue, AccountType.Expense)) assertEquals(100L, signs.shown(type, 100L))
     }
 
     @Test
@@ -51,7 +50,7 @@ class AmountSignsTest {
     fun choiceIsRememberedOnTheDevice() {
         val stores = MemoryKeyValueStores()
         assertEquals(AmountSigns(), AppPreferences(stores).amountSigns.value)
-        AppPreferences(stores).setAmountSigns(AmountSigns(liabilitiesAsMoneyOut = false, expensesAsMoneyOut = true))
-        assertEquals(AmountSigns(liabilitiesAsMoneyOut = false, expensesAsMoneyOut = true), AppPreferences(stores).amountSigns.value)
+        AppPreferences(stores).setAmountSigns(AmountSigns(liabilitiesAsMoneyOut = false))
+        assertEquals(AmountSigns(liabilitiesAsMoneyOut = false), AppPreferences(stores).amountSigns.value)
     }
 }

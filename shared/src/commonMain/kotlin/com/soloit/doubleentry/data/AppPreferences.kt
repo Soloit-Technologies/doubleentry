@@ -16,23 +16,16 @@ data class Appearance(
 )
 
 /**
- * How account screens sign the amounts of liability and expense accounts. Only the display
+ * How account screens sign the amounts of liability accounts. Only the display
  * changes: the ledger, reports and reconciliations keep balances on each account's normal side.
  */
 data class AmountSigns(
     /** Card purchases and new debt show as negative, repayments as positive. */
     val liabilitiesAsMoneyOut: Boolean = true,
-    /** Spending shows as negative, refunds as positive. */
-    val expensesAsMoneyOut: Boolean = false,
 ) {
     /** Turns an amount on [type]'s normal side into the one shown, and back again. */
-    fun shown(type: AccountType, amount: Long): Long = if (flips(type)) -amount else amount
-
-    private fun flips(type: AccountType) = when (type) {
-        AccountType.Liability -> liabilitiesAsMoneyOut
-        AccountType.Expense -> expensesAsMoneyOut
-        else -> false
-    }
+    fun shown(type: AccountType, amount: Long): Long =
+        if (type == AccountType.Liability && liabilitiesAsMoneyOut) -amount else amount
 }
 
 data class ReminderPrefs(
@@ -50,9 +43,7 @@ class AppPreferences(stores: KeyValueStores) {
     private val _appearance = MutableStateFlow(read())
     val appearance: StateFlow<Appearance> = _appearance.asStateFlow()
 
-    private val _amountSigns = MutableStateFlow(
-        AmountSigns(prefs.getBoolean("liabilitiesAsMoneyOut", true), prefs.getBoolean("expensesAsMoneyOut", false)),
-    )
+    private val _amountSigns = MutableStateFlow(AmountSigns(prefs.getBoolean("liabilitiesAsMoneyOut", true)))
     val amountSigns: StateFlow<AmountSigns> = _amountSigns.asStateFlow()
 
     private val _reminders = MutableStateFlow(
@@ -70,10 +61,7 @@ class AppPreferences(stores: KeyValueStores) {
     fun setDynamicColor(enabled: Boolean) = update { it.copy(dynamicColor = enabled) }
 
     fun setAmountSigns(value: AmountSigns) {
-        prefs.edit {
-            putBoolean("liabilitiesAsMoneyOut", value.liabilitiesAsMoneyOut)
-            putBoolean("expensesAsMoneyOut", value.expensesAsMoneyOut)
-        }
+        prefs.edit { putBoolean("liabilitiesAsMoneyOut", value.liabilitiesAsMoneyOut) }
         _amountSigns.value = value
     }
 
