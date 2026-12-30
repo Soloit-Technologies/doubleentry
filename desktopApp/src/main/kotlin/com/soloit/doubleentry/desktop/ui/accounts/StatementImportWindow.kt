@@ -189,6 +189,7 @@ private fun Columns(state: StatementImportUiState, onChange: (StatementColumns) 
         pick("Date", c.date) { c.copy(date = it) },
         pick("Text", c.text) { c.copy(text = it) },
         pick("Amount", c.amount) { c.copy(amount = it) },
+        pick("Debit/credit", c.direction) { c.copy(direction = it) },
         pick("Money out", c.moneyOut) { c.copy(moneyOut = it) },
         pick("Money in", c.moneyIn) { c.copy(moneyIn = it) },
         pick("Balance", c.balance) { c.copy(balance = it) },

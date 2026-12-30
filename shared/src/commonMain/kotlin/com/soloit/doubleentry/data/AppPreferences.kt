@@ -78,20 +78,29 @@ class AppPreferences(stores: KeyValueStores) {
         _appLock.value = enabled
     }
 
-    /** The columns last used to import a statement into [accountId], if that file had the same header [signature]. */
-    fun statementColumns(accountId: String, signature: String): StatementColumns? {
+    /**
+     * The columns last used to import a statement into [accountId], if that file had the same header [signature].
+     * Choices saved before the app knew debit/credit markers take the marker column from [detected].
+     */
+    fun statementColumns(accountId: String, signature: String, detected: StatementColumns): StatementColumns? {
         if (statements.getString("$accountId.signature") != signature) return null
         val v = statements.getString("$accountId.columns")?.split(',') ?: return null
-        if (v.size != 7) return null
+        if (v.size !in 7..8) return null
         fun index(i: Int) = v[i].toIntOrNull()
-        return StatementColumns(index(0), index(1), index(2), index(3), index(4), index(5), v[6] == "1")
+        val saved = StatementColumns(index(0), index(1), index(2), index(3), index(4), index(5), v[6] == "1")
+        return when {
+            v.size == 8 -> saved.copy(direction = index(7))
+            // The markers give the signs, so signs reversed to make up for them no longer apply.
+            detected.direction != null && detected.amount == saved.amount -> saved.copy(reversed = false, direction = detected.direction)
+            else -> saved
+        }
     }
 
     fun setStatementColumns(accountId: String, signature: String, columns: StatementColumns) {
         val v = with(columns) { listOf(date, text, amount, moneyOut, moneyIn, balance).joinToString(",") { it?.toString().orEmpty() } }
         statements.edit {
             putString("$accountId.signature", signature)
-            putString("$accountId.columns", "$v,${if (columns.reversed) 1 else 0}")
+            putString("$accountId.columns", "$v,${if (columns.reversed) 1 else 0},${columns.direction ?: ""}")
         }
     }
 

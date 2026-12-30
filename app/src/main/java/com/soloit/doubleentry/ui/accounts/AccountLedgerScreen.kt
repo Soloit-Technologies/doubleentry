@@ -292,11 +292,18 @@ fun AccountLedgerScreen(
     message?.let { MessageDialog("Something went wrong", it) { vm.message.value = null } }
 }
 
-/** CSV/TSV and .xlsx exports; banks and browsers label them inconsistently, so any text or spreadsheet-like type. */
+/** CSV/TSV and Excel (.xls, .xlsx) exports; banks and browsers label them inconsistently, so any text or spreadsheet-like type. */
 private val STATEMENT_TYPES = arrayOf(
     "text/*",
     "application/csv",
     "application/vnd.ms-excel",
+    // What some banks and browsers call .xls files; the picker greys out types that aren't listed.
+    "application/ms-excel",
+    "application/x-ms-excel",
+    "application/x-msexcel",
+    "application/msexcel",
+    "application/excel",
+    "application/x-excel",
     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     "application/octet-stream",
 )

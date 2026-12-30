@@ -176,7 +176,10 @@ class StatementImportViewModel(
             } catch (e: Exception) {
                 Result.failure(LedgerException("The selected file could not be read."))
             }
-            result.getOrNull()?.let { columns.value = preferences.statementColumns(accountId, it.table.signature) ?: BankStatement.detectColumns(it.table) }
+            result.getOrNull()?.let {
+                val detected = BankStatement.detectColumns(it.table)
+                columns.value = preferences.statementColumns(accountId, it.table.signature, detected) ?: detected
+            }
             loaded.value = result
         }
     }
@@ -197,7 +200,7 @@ class StatementImportViewModel(
             BankStatement.table(bytes)
         } catch (e: Exception) {
             if (e is LedgerException) throw e
-            throw LedgerException("The file could not be read as a CSV or Excel (.xlsx) file.")
+            throw LedgerException("The file could not be read as a CSV or Excel (.xls, .xlsx) file.")
         }
         if (table.rows.isEmpty()) throw LedgerException("The file has no rows to import.")
         return Loaded(runCatching { file.name }.getOrNull(), table)
