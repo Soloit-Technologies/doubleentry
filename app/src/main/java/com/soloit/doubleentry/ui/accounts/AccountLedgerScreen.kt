@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
@@ -53,6 +55,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.soloit.doubleentry.domain.Account
 import com.soloit.doubleentry.domain.Money
@@ -95,7 +98,7 @@ fun AccountLedgerScreen(
     /** Opens the bank statement file the user picked for import into this account. */
     onImportStatement: (Uri) -> Unit,
 ) {
-    val vm = appViewModel { AccountLedgerViewModel(it.ledger, it.reconciliations, it.undo, route.accountId, YearMonth.of(route.year, route.month)) }
+    val vm = appViewModel { AccountLedgerViewModel(it.ledger, it.reconciliations, it.undo, it.preferences.amountSigns, route.accountId, YearMonth.of(route.year, route.month)) }
     val state by vm.state.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
     val deleted by vm.deleted.collectAsStateWithLifecycle()
@@ -289,11 +292,18 @@ fun AccountLedgerScreen(
     message?.let { MessageDialog("Something went wrong", it) { vm.message.value = null } }
 }
 
-/** CSV/TSV and .xlsx exports; banks and browsers label them inconsistently, so any text or spreadsheet-like type. */
+/** CSV/TSV and Excel (.xls, .xlsx) exports; banks and browsers label them inconsistently, so any text or spreadsheet-like type. */
 private val STATEMENT_TYPES = arrayOf(
     "text/*",
     "application/csv",
     "application/vnd.ms-excel",
+    // What some banks and browsers call .xls files; the picker greys out types that aren't listed.
+    "application/ms-excel",
+    "application/x-ms-excel",
+    "application/x-msexcel",
+    "application/msexcel",
+    "application/excel",
+    "application/x-excel",
     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     "application/octet-stream",
 )
@@ -350,19 +360,25 @@ private fun ReconcileDialog(
 ) {
     var date by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
     var statement by rememberSaveable { mutableStateOf("") }
+    /** The sign picked for the statement balance; until then it follows the ledger's. */
+    var pickedNegative by rememberSaveable { mutableStateOf<Boolean?>(null) }
     var book by remember { mutableStateOf<Long?>(null) }
     var pickingCounter by remember { mutableStateOf(false) }
     val parsedDate = LocalDate.parse(date)
     LaunchedEffect(date) { book = bookBalance(parsedDate) }
-    val statementCents = Money.parse(statement)
+    val negative = pickedNegative ?: ((book ?: 0L) < 0L)
+    val statementCents = Money.parse(statement)?.let { if (negative) -it else it }
     val difference = if (book != null && statementCents != null) statementCents - book!! else null
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        icon = { Icon(Icons.AutoMirrored.Rounded.FactCheck, null) },
-        title = { Text("Reconcile ${account.name}") },
+        // Keeps the difference and the buttons above the keyboard while the balance is typed.
+        modifier = Modifier.imePadding(),
+        properties = DialogProperties(decorFitsSystemWindows = false),
+        // The title doesn't scroll, so a large font would leave no room for the fields above the keyboard.
+        title = { Text(if (isLargeFont()) "Reconcile" else "Reconcile ${account.name}") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 current?.let {
                     Text(
                         "Last reconciled through ${it.reconciliation.date.formatMedium()} at ${Money.format(it.reconciliation.statementBalance)}.",
@@ -371,7 +387,10 @@ private fun ReconcileDialog(
                     )
                 }
                 DateField("Statement date", parsedDate, { date = it.toString() }, Modifier.fillMaxWidth())
-                AmountField(statement, { statement = it }, "Statement balance", Modifier.fillMaxWidth(), imeAction = ImeAction.Done)
+                AmountField(
+                    statement, { statement = it }, "Statement balance", Modifier.fillMaxWidth(), imeAction = ImeAction.Done,
+                    negative = negative, onNegativeChange = { pickedNegative = it },
+                )
                 Row {
                     Text("Ledger balance", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                     Text(book?.let { Money.format(it) } ?: "…", style = MaterialTheme.typography.bodyMedium.tabular())

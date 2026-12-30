@@ -65,7 +65,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 
 /** File types a bank statement comes in. */
-val STATEMENT_EXTENSIONS = listOf("csv", "txt", "xlsx")
+val STATEMENT_EXTENSIONS = listOf("csv", "txt", "xls", "xlsx")
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalComposeUiApi::class)
 @Composable
@@ -78,7 +78,7 @@ fun AccountLedgerPane(
 ) {
     val app = LocalApp.current
     val core = app.core
-    val vm = rememberViewModel(accountId) { AccountLedgerViewModel(core.ledger, core.reconciliations, core.undo, accountId, initialMonth) }
+    val vm = rememberViewModel(accountId) { AccountLedgerViewModel(core.ledger, core.reconciliations, core.undo, core.preferences.amountSigns, accountId, initialMonth) }
     val state by vm.state.collectAsState()
     val message by vm.message.collectAsState()
     val scope = rememberCoroutineScope()
@@ -91,7 +91,7 @@ fun AccountLedgerPane(
         if (file.extension.lowercase() in STATEMENT_EXTENSIONS) {
             app.statementImport = StatementImportRequest(accountId, file)
         } else {
-            app.showError("Import statement", "Drop a bank statement saved as CSV or Excel (.xlsx).")
+            app.showError("Import statement", "Drop a bank statement saved as CSV or Excel (.xls, .xlsx).")
         }
     }
 

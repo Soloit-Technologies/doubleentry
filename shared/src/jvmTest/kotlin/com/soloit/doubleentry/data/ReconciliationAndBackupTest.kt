@@ -5,6 +5,7 @@ import com.soloit.doubleentry.domain.DraftLine
 import com.soloit.doubleentry.domain.EntryType
 import com.soloit.doubleentry.domain.Frequency
 import com.soloit.doubleentry.domain.LedgerException
+import com.soloit.doubleentry.domain.Money
 import com.soloit.doubleentry.domain.RecurringRule
 import com.soloit.doubleentry.domain.TransactionDraft
 import com.soloit.doubleentry.testing.TestLedger
@@ -45,6 +46,20 @@ class ReconciliationAndBackupTest {
         val status = t.reconciliations.statuses.first().getValue(bank.id)
         assertFalse(status.inSync)
         assertEquals(-20_00L, status.drift)
+    }
+
+    @Test
+    fun aMismatchIsReportedWithTheSignShownOnScreen() = runBlocking<Unit> {
+        val card = t.account(2890, "Credit card", AccountType.Liability)
+        val food = t.account(5010, "Food", AccountType.Expense)
+        t.post(day, "Groceries", food, card, 250_00)
+
+        val signs = AmountSigns()
+        val error = assertThrows(LedgerException::class.java) {
+            runBlocking { t.reconciliations.reconcile(card.id, day, 200_00) { signs.shown(card.type, it) } }
+        }
+        assertTrue(error.message!!, error.message!!.startsWith("The ledger shows ${Money.format(-250_00)} on "))
+        assertTrue(error.message!!, error.message!!.contains(", ${Money.format(50_00)} away from the statement."))
     }
 
     @Test

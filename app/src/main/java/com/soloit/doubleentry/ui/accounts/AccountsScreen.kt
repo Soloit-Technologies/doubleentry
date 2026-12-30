@@ -99,7 +99,7 @@ fun AccountsScreen(
     onOpenSettings: () -> Unit,
     onRestoreFromCloud: () -> Unit,
 ) {
-    val vm = appViewModel { AccountsViewModel(it.ledger, it.reconciliations, it.startupComplete) }
+    val vm = appViewModel { AccountsViewModel(it.ledger, it.reconciliations, it.preferences.amountSigns, it.startupComplete) }
     val state by vm.state.collectAsStateWithLifecycle()
     val sync by LocalAppContainer.current.sync.status.collectAsStateWithLifecycle()
     // Collapsed section names, comma separated (a plain string survives process death).

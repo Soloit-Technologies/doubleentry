@@ -77,6 +77,7 @@ fun SettingsPage() {
                 CloudSection()
                 AppearanceSection()
                 RemindersSection()
+                AmountSignsSection()
                 DataSection()
                 AboutSection()
             }
@@ -257,6 +258,19 @@ private fun AppearanceSection() {
         listOf(ThemeMode.System to "Use the system setting", ThemeMode.Light to "Light", ThemeMode.Dark to "Dark").forEach { (mode, label) ->
             RadioButton(selected = appearance.themeMode == mode, onClick = { preferences.setThemeMode(mode) }, label = label)
         }
+    }
+}
+
+@Composable
+private fun AmountSignsSection() {
+    val preferences = LocalApp.current.core.preferences
+    val signs by preferences.amountSigns.collectAsState()
+    Section("Amounts in accounts") {
+        Switcher(
+            signs.liabilitiesAsMoneyOut, { preferences.setAmountSigns(signs.copy(liabilitiesAsMoneyOut = it)) },
+            text = "Liabilities: show card purchases as negative and repayments as positive",
+        )
+        Secondary("The accounts list and each account's transactions change. Reports keep debts as positive amounts.")
     }
 }
 
