@@ -4,7 +4,7 @@ name: Supabase
 # upgrade over existing data) and tests the Edge Functions. On push to the main branch, it applies
 # the migrations to the real project and deploys the Edge Functions, after approval in the
 # `production` environment. Pull requests never see the deploy secrets; preview pending
-# migrations locally with `supabase db push --dry-run`. The functions' secrets are set once by
+# migrations locally with `supabase db push --remote --dry-run`. The functions' secrets are set once by
 # hand, see supabase/README.md.
 #
 # Deploying needs (Settings → Environments → production; only the main branch may deploy):
@@ -34,7 +34,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3
         with:
-          version: 2.117.0
+          version: 3.8.0
       - name: Apply all migrations to a fresh database
         run: supabase start -x studio,imgproxy,vector,logflare,mailpit,edge-runtime,storage-api,postgres-meta,supavisor
       - name: Security tests (pgTAP, supabase/tests)
@@ -75,7 +75,7 @@ jobs:
       - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3
         if: steps.base.outputs.sha
         with:
-          version: 2.117.0
+          version: 3.8.0
       - name: Start the old schema with its sample data
         if: steps.base.outputs.sha
         run: |
@@ -87,7 +87,7 @@ jobs:
         if: steps.base.outputs.sha
         run: |
           psql "$DB" -v ON_ERROR_STOP=1 -q -v phase=before -f supabase/fixtures/upgrade_check.sql
-          supabase migration up --local
+          supabase migration up
           psql "$DB" -v ON_ERROR_STOP=1 -q -v phase=after -f supabase/fixtures/upgrade_check.sql
           supabase test db
       - if: steps.base.outputs.sha
@@ -119,9 +119,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3
         with:
-          version: 2.117.0
-      - run: supabase link --project-ref "${{ vars.SUPABASE_PROJECT_ID }}"
+          version: 3.8.0
+      - run: supabase link "${{ vars.SUPABASE_PROJECT_ID }}"
+      # The CLI targets the local stack without --remote, and refuses to change a hosted project
+      # unattended without --yes.
       - name: Apply pending migrations
-        run: supabase db push --include-all
+        run: supabase db push --remote --include-all --yes
       - name: Deploy Edge Functions
-        run: supabase functions deploy --project-ref "${{ vars.SUPABASE_PROJECT_ID }}"
+        run: supabase functions deploy --remote="${{ vars.SUPABASE_PROJECT_ID }}" --yes

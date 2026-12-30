@@ -43,7 +43,7 @@ minimum_password_length = 8
 # signs up with Google. This setting switches email sign-in off altogether ("Email logins are
 # disabled"), so it stays on; the hook below refuses every email sign-up. Accounts made with the
 # admin API (the dashboard's Add user, the contract tests) don't pass through it.
-enable_signup = true
+enabled = true
 otp_length = 6
 otp_expiry = 3600
 
