@@ -19,8 +19,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
+import kotlinx.coroutines.flow.first
 import org.jetbrains.skia.EncodedImageFormat
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -85,5 +87,18 @@ class PagesTest {
         }
         val import = StatementImportViewModel(core.ledger, core.invoices, core.statementImports, core.preferences, core.undo, checking, DiskStatementFile(csv))
         render("import", 1100, 760) { StatementImport(import, onClose = {}) }
+
+        kotlinx.coroutines.runBlocking {
+            assertEquals(3, import.state.first { it.newRows.size == 3 }.toImport.size)
+            import.toggleAll()
+            val row = import.state.first { it.toImport.isEmpty() }.newRows.first().row
+            // Unticks again while only some rows are ticked, then ticks everything.
+            import.toggle(row)
+            assertEquals(listOf(row), import.state.first { it.toImport.isNotEmpty() }.toImport.map { it.row })
+            import.toggleAll()
+            import.state.first { it.toImport.isEmpty() }
+            import.toggleAll()
+            assertEquals(3, import.state.first { it.toImport.isNotEmpty() }.toImport.size)
+        }
     }
 }

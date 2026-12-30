@@ -276,6 +276,12 @@ class StatementImportViewModel(
 
     fun toggle(row: Int) = excluded.update { if (row in it) it - row else it + row }
 
+    /** Unticks every new row, or ticks them all when none is ticked. */
+    fun toggleAll() {
+        val s = state.value
+        excluded.value = if (s.toImport.isEmpty()) emptySet() else s.newRows.mapTo(mutableSetOf()) { it.row }
+    }
+
     /** Books [row] against [counterAccountId]; rows with the same text that have no account yet get it too. */
     fun choose(row: Int, counterAccountId: String) {
         val rows = state.value.newRows

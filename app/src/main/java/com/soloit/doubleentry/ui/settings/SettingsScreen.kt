@@ -24,6 +24,7 @@ import androidx.compose.material.icons.rounded.AccountBalance
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.CreditCard
 import androidx.compose.material.icons.rounded.DateRange
 import androidx.compose.material.icons.rounded.EventRepeat
 import androidx.compose.material.icons.rounded.Fingerprint
@@ -90,6 +91,7 @@ fun SettingsScreen(
     val context = LocalContext.current
     val hostActivity = LocalActivity.current
     val appearance by container.preferences.appearance.collectAsStateWithLifecycle()
+    val signs by container.preferences.amountSigns.collectAsStateWithLifecycle()
     val reminders by container.preferences.reminders.collectAsStateWithLifecycle()
     val appLock by container.preferences.appLock.collectAsStateWithLifecycle()
     val sync by container.sync.status.collectAsStateWithLifecycle()
@@ -249,6 +251,19 @@ fun SettingsScreen(
                     GroupedItem(1, 2, onClick = onCostPeriods) {
                         SettingRow(Icons.Rounded.DateRange, "Cost periods", "Prepaid and accrued accounts for spreading costs and income", chevron = true)
                     }
+                }
+            }
+
+            item { SectionHeader("Amounts in accounts") }
+            item {
+                fun setLiabilities(on: Boolean) = container.preferences.setAmountSigns(signs.copy(liabilitiesAsMoneyOut = on))
+                GroupedItem(0, 1, onClick = { setLiabilities(!signs.liabilitiesAsMoneyOut) }) {
+                    SettingRow(
+                        icon = Icons.Rounded.CreditCard,
+                        title = "Liabilities: purchases as negative",
+                        subtitle = "Card purchases show as minus, repayments as plus",
+                        trailing = { Switch(checked = signs.liabilitiesAsMoneyOut, onCheckedChange = ::setLiabilities) },
+                    )
                 }
             }
 
