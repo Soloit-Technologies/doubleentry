@@ -294,6 +294,13 @@ private val STATEMENT_TYPES = arrayOf(
     "text/*",
     "application/csv",
     "application/vnd.ms-excel",
+    // What some banks and browsers call .xls files; the picker greys out types that aren't listed.
+    "application/ms-excel",
+    "application/x-ms-excel",
+    "application/x-msexcel",
+    "application/msexcel",
+    "application/excel",
+    "application/x-excel",
     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     "application/octet-stream",
 )
