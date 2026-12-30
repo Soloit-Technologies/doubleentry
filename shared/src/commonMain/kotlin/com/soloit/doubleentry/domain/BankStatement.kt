@@ -61,7 +61,7 @@ data class StatementRead(
 )
 
 /**
- * Reads CSV/TSV and Excel (.xlsx) account exports from banks. They disagree on nearly everything (delimiter,
+ * Reads CSV/TSV and Excel (.xls, .xlsx) account exports from banks. They disagree on nearly everything (delimiter,
  * encoding, header names and language, date and number formats, preamble lines), so the layout
  * is detected from the content; the user can correct the columns before importing.
  */
@@ -87,8 +87,11 @@ object BankStatement {
     }
 
     /** Reads a statement file: an Excel workbook's first sheet, or CSV/TSV text in any encoding [decode] knows. */
-    fun table(bytes: ByteArray): StatementTable =
-        if (Xlsx.isXlsx(bytes)) table(Xlsx.records(bytes)) else table(decode(bytes))
+    fun table(bytes: ByteArray): StatementTable = when {
+        Xlsx.isXlsx(bytes) -> table(Xlsx.records(bytes))
+        Xls.isXls(bytes) -> table(Xls.records(bytes))
+        else -> table(decode(bytes))
+    }
 
     /** Splits [text] into records, finds the header row (skipping preamble lines) and the data rows below it. */
     fun table(text: String): StatementTable = table(records(text, detectDelimiter(text)))
@@ -278,11 +281,13 @@ object BankStatement {
         ),
         Text(
             "beskrivning", "text", "transaktionstext", "rubrik", "meddelande", "specifikation", "description", "beskrivelse",
-            "tekst", "payee", "merchant", "name", "namn", "details", "memo", "narrative", "buchungstext", "verwendungszweck",
+            "tekst", "payee", "merchant", "name", "namn", "details", "detaljer", "memo", "narrative", "buchungstext", "verwendungszweck",
             "selitys", "mottagare", "avsändare", "referens", "reference", "transaktionstyp", "type",
         ),
         Amount(
-            "belopp", "amount", "summa", "beløp", "beløb", "betrag", "määrä", "summe", "transaktionsbelopp",
+            "belopp", "amount", "summa", "beløp", "beløb", "betrag", "määrä", "summe",
+            // Card statements: what the account is charged, ahead of the amount in the purchase's own currency.
+            "fakturabelopp", "transaktionsbelopp",
             "insättningar uttag", "insättning uttag", "value", "montant", "importe",
         ),
         Out("uttag", "debit", "debet", "withdrawal", "withdrawals", "money out", "paid out", "out", "ut", "utbetalning", "soll"),

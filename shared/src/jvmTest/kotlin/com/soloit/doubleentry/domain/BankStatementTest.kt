@@ -60,6 +60,26 @@ class BankStatementTest {
     }
 
     @Test
+    fun cardExportUsesTheShopAndTheBilledAmount() {
+        val (table, columns) = parse(
+            """
+            Kontohändelser: 2026-09-01 2026-09-30
+            Datum;Detaljer;Kortinnehavare;Plats;Transaktionsbelopp;Valuta;Fakturabelopp;Valuta
+            2026-09-29;BOOKSHOP;ANNA MARIA EXEMPELSSON;LONDON, GBR;-10;GBP;-127.5;SEK
+            2026-09-28;ICA NARA;ANNA MARIA EXEMPELSSON;LUND, SWE;-245.5;SEK;-245.5;SEK
+            """.trimIndent(),
+        )
+        assertEquals(StatementColumns(date = 0, text = 1, amount = 6), columns)
+        assertEquals(
+            listOf(
+                StatementLine(0, LocalDate.of(2026, 9, 29), "BOOKSHOP", -127_50, null),
+                StatementLine(1, LocalDate.of(2026, 9, 28), "ICA NARA", -245_50, null),
+            ),
+            BankStatement.read(table, columns).lines,
+        )
+    }
+
+    @Test
     fun tabSeparatedDebitAndCreditColumnsWithDayFirstDates() {
         val (table, columns) = parse(
             "Date\tDescription\tDebit\tCredit\tBalance\n" +

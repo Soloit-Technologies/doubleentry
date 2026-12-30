@@ -5,17 +5,13 @@ import org.xml.sax.helpers.DefaultHandler
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.IOException
-import java.math.BigDecimal
-import java.math.MathContext
-import java.time.LocalDate
 import java.util.zip.ZipInputStream
 import javax.xml.parsers.SAXParserFactory
-import kotlin.math.floor
 
 /**
  * Reads the cells of an Excel workbook's (.xlsx) first visible sheet as text, the way the CSV
  * reader would see them: date-formatted numbers become ISO dates, other numbers plain decimals.
- * Formulas give their cached result. The old binary .xls format is not supported.
+ * Formulas give their cached result. [Xls] reads the old binary .xls format.
  */
 object Xlsx {
 
@@ -34,7 +30,7 @@ object Xlsx {
         val strings = files[SHARED_STRINGS]?.let { s -> SharedStrings().also { parse(s, it) }.strings }.orEmpty()
         val dateStyles = files[STYLES]?.let { s -> Styles().also { parse(s, it) }.dateStyles }.orEmpty()
 
-        val cells = Sheet(strings, dateStyles, if (workbook.date1904) EPOCH_1904 else EPOCH_1900)
+        val cells = Sheet(strings, dateStyles, workbook.date1904)
         parse(file(sheet), cells)
         return cells.rows
     }
@@ -139,12 +135,12 @@ object Xlsx {
             when (local(qName)) {
                 "numFmt" -> {
                     val id = attributes.get("numFmtId")?.toIntOrNull() ?: return
-                    if (isDateFormat(attributes.get("formatCode").orEmpty())) customDateFormats += id
+                    if (ExcelNumbers.isDateFormat(attributes.get("formatCode").orEmpty())) customDateFormats += id
                 }
                 "cellXfs" -> inCellFormats = true
                 "xf" -> if (inCellFormats) {
                     val id = attributes.get("numFmtId")?.toIntOrNull() ?: 0
-                    if (id in BUILT_IN_DATE_FORMATS || id in customDateFormats) dateStyles += index
+                    if (ExcelNumbers.isBuiltInDateFormat(id) || id in customDateFormats) dateStyles += index
                     index++
                 }
             }
@@ -153,18 +149,12 @@ object Xlsx {
         override fun endElement(uri: String?, localName: String?, qName: String) {
             if (local(qName) == "cellXfs") inCellFormats = false
         }
-
-        /** Has a day or year once quoted text, escapes and [colour]/[locale] sections are removed ("m" alone may mean minutes). */
-        private fun isDateFormat(code: String): Boolean {
-            val bare = code.replace(Regex("\"[^\"]*\"|\\\\.|\\[[^]]*]"), "").lowercase()
-            return bare.any { it == 'd' || it == 'y' }
-        }
     }
 
     private class Sheet(
         private val strings: List<String>,
         private val dateStyles: Set<Int>,
-        private val epoch: LocalDate,
+        private val date1904: Boolean,
     ) : DefaultHandler() {
         val rows = mutableListOf<List<String>>()
         private var row: MutableList<String>? = null
@@ -222,13 +212,7 @@ object Xlsx {
 
         private fun number(raw: String): String {
             val n = raw.toBigDecimalOrNull() ?: return raw
-            if (style in dateStyles) {
-                val days = floor(n.toDouble()).toLong()
-                // Serial 60 is the 29 February 1900 that Lotus 1-2-3 invented; Excel kept it.
-                return epoch.plusDays(if (epoch == EPOCH_1900 && days < 61) days + 1 else days).toString()
-            }
-            // Binary floating point: 15 significant digits, as Excel shows (123.45000000000001 → 123.45).
-            return n.round(MathContext(15)).stripTrailingZeros().let { if (it.signum() == 0) BigDecimal.ZERO else it }.toPlainString()
+            return if (style in dateStyles) ExcelNumbers.date(n.toDouble(), date1904) else ExcelNumbers.plain(n)
         }
 
         /** "AB12" → 27. */
@@ -244,9 +228,4 @@ object Xlsx {
     private const val SHARED_STRINGS = "xl/sharedStrings.xml"
     private const val STYLES = "xl/styles.xml"
     private const val MAX_ENTRY_BYTES = 50 * 1024 * 1024
-
-    /** Serial 1 is 1 January 1900 (serial 0 counts from 30 December 1899 once past Lotus' leap day). */
-    private val EPOCH_1900: LocalDate = LocalDate.of(1899, 12, 30)
-    private val EPOCH_1904: LocalDate = LocalDate.of(1904, 1, 1)
-    private val BUILT_IN_DATE_FORMATS = (14..17) + 22 + (27..36) + (50..58)
 }

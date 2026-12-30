@@ -289,7 +289,7 @@ fun AccountLedgerScreen(
     message?.let { MessageDialog("Something went wrong", it) { vm.message.value = null } }
 }
 
-/** CSV/TSV and .xlsx exports; banks and browsers label them inconsistently, so any text or spreadsheet-like type. */
+/** CSV/TSV and Excel (.xls, .xlsx) exports; banks and browsers label them inconsistently, so any text or spreadsheet-like type. */
 private val STATEMENT_TYPES = arrayOf(
     "text/*",
     "application/csv",
