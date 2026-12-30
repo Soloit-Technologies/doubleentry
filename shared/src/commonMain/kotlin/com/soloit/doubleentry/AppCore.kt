@@ -13,6 +13,7 @@ import com.soloit.doubleentry.data.UndoManager
 import com.soloit.doubleentry.data.local.AppDatabase
 import com.soloit.doubleentry.data.local.ServerClock
 import com.soloit.doubleentry.platform.KeyValueStores
+import com.soloit.doubleentry.platform.bestEffort
 import com.soloit.doubleentry.sync.SupabaseApi
 import com.soloit.doubleentry.sync.SupabaseConfig
 import com.soloit.doubleentry.sync.SyncEngine
@@ -85,7 +86,7 @@ class AppCore(
     /** Pulls from the cloud, then posts what became due; [afterStartup] runs once that's done. */
     fun start(afterStartup: suspend () -> Unit = {}) {
         appScope.launch {
-            runCatching { sync.pullIfNewer() }
+            bestEffort("pull from the cloud at startup") { sync.pullIfNewer() }
             _startupComplete.value = true
             afterStartup()
             processDue()
@@ -102,7 +103,7 @@ class AppCore(
     /** Non-critical: posts the depreciation and recurring transactions of the open ledger that became due since it was last open. */
     private suspend fun processDue() {
         val session = session
-        runCatching { session.assets.processWriteoffs(LocalDate.now()) }
-        runCatching { session.recurring.process(LocalDate.now()) }
+        bestEffort("post due write-offs") { session.assets.processWriteoffs(LocalDate.now()) }
+        bestEffort("post due recurring transactions") { session.recurring.process(LocalDate.now()) }
     }
 }

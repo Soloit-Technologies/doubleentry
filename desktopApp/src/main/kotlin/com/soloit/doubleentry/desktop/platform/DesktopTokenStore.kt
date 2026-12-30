@@ -1,5 +1,6 @@
 package com.soloit.doubleentry.desktop.platform
 
+import com.soloit.doubleentry.platform.bestEffort
 import com.soloit.doubleentry.sync.TokenStore
 import com.sun.jna.platform.win32.Crypt32Util
 import java.io.File
@@ -45,7 +46,7 @@ class DesktopTokenStore(private val file: File) : TokenStore {
         file.delete()
     }
 
-    private fun load() = Properties().apply { if (file.exists()) runCatching { file.inputStream().use { load(it) } } }
+    private fun load() = Properties().apply { if (file.exists()) bestEffort("read the token file") { file.inputStream().use { load(it) } } }
 
     private fun edit(block: Properties.() -> Unit) {
         val properties = load().apply(block)
@@ -87,7 +88,7 @@ class DesktopTokenStore(private val file: File) : TokenStore {
 
     private companion object {
         fun restrictToOwner(file: File) {
-            if (!isWindows) runCatching { Files.setPosixFilePermissions(file.toPath(), PosixFilePermissions.fromString("rw-------")) }
+            if (!isWindows) bestEffort("restrict the token file to its owner") { Files.setPosixFilePermissions(file.toPath(), PosixFilePermissions.fromString("rw-------")) }
         }
     }
 }

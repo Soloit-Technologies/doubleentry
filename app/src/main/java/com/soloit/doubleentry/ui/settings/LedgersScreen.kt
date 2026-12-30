@@ -55,6 +55,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.soloit.doubleentry.platform.bestEffort
 import com.soloit.doubleentry.sync.Invite
 import com.soloit.doubleentry.sync.InviteDetails
 import com.soloit.doubleentry.sync.LedgerInfo
@@ -125,7 +126,7 @@ fun LedgersScreen(onBack: () -> Unit) {
         }
     }
 
-    LaunchedEffect(Unit) { runCatching { sync.refreshLedgers() } }
+    LaunchedEffect(Unit) { bestEffort("refresh the ledgers") { sync.refreshLedgers() } }
     LaunchedEffect(ledgerId, membersVersion, status.ledgers) {
         members = ledgerId?.takeIf { !status.lostLedgerAccess }?.let { id -> runCatching { sync.members(id) }.getOrNull() }
     }

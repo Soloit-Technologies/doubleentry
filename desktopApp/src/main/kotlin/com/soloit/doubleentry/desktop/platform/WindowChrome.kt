@@ -1,5 +1,6 @@
 package com.soloit.doubleentry.desktop.platform
 
+import com.soloit.doubleentry.platform.bestEffort
 import com.sun.jna.Library
 import com.sun.jna.Memory
 import com.sun.jna.Native
@@ -26,7 +27,7 @@ object WindowChrome {
     /** [argb] is the window background, as Compose's Color.toArgb(). */
     fun apply(window: Window, dark: Boolean, argb: Int) {
         val dwm = dwm ?: return
-        runCatching {
+        bestEffort("color the title bar") {
             val hwnd = HWND(Native.getComponentPointer(window))
             dwm.DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, int(if (dark) 1 else 0), 4)
             // COLORREF is 0x00BBGGRR.

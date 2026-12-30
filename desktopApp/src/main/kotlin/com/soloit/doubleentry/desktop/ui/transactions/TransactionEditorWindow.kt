@@ -44,6 +44,7 @@ import com.soloit.doubleentry.desktop.ui.components.rememberViewModel
 import com.soloit.doubleentry.desktop.ui.components.tabular
 import com.soloit.doubleentry.domain.Money
 import com.soloit.doubleentry.domain.formatMedium
+import com.soloit.doubleentry.platform.bestEffort
 import com.soloit.doubleentry.ui.TransactionEditorRoute
 import com.soloit.doubleentry.ui.components.Lines
 import com.soloit.doubleentry.ui.transactions.TransactionEditorViewModel
@@ -99,7 +100,7 @@ fun TransactionEditor(vm: TransactionEditorViewModel, onClose: () -> Unit) {
     val state by vm.state.collectAsState()
     LaunchedEffect(state.status.done) { if (state.status.done) onClose() }
     val titleFocus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { runCatching { titleFocus.requestFocus() } }
+    LaunchedEffect(Unit) { bestEffort("focus the title field") { titleFocus.requestFocus() } }
     Column(Modifier.fillMaxSize().padding(20.dp)) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

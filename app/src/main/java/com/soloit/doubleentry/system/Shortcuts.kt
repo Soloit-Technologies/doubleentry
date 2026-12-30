@@ -5,6 +5,7 @@ import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
 import com.soloit.doubleentry.R
+import com.soloit.doubleentry.platform.bestEffort
 
 /**
  * Long-press launcher shortcuts. Published at runtime (not from XML) so they target whichever
@@ -16,7 +17,7 @@ object Shortcuts {
             shortcut(context, "new_transaction", "New transaction", "Transaction", R.drawable.ic_shortcut_add, LaunchTarget.NewTransaction),
             shortcut(context, "new_invoice", "New invoice", "Invoice", R.drawable.ic_shortcut_invoice, LaunchTarget.NewInvoice),
         )
-        runCatching { ShortcutManagerCompat.setDynamicShortcuts(context, shortcuts) }
+        bestEffort("publish the launcher shortcuts") { ShortcutManagerCompat.setDynamicShortcuts(context, shortcuts) }
     }
 
     private fun shortcut(context: Context, id: String, long: String, short: String, icon: Int, target: LaunchTarget) =

@@ -11,6 +11,7 @@ import com.soloit.doubleentry.domain.Recurrence
 import com.soloit.doubleentry.domain.RecurringRule
 import com.soloit.doubleentry.domain.TransactionDraft
 import com.soloit.doubleentry.domain.newId
+import com.soloit.doubleentry.platform.bestEffort
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
@@ -81,7 +82,7 @@ class RecurringRepository(
         for (rule in getRules()) {
             val due = Recurrence.due(rule, today)
             if (due.isEmpty()) continue
-            runCatching {
+            bestEffort("post a recurring transaction") {
                 db.withTransaction {
                     for (date in due) {
                         val txId = DeterministicIds.recurringTransactionId(rule.id, date)

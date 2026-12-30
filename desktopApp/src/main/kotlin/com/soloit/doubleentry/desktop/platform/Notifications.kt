@@ -1,5 +1,6 @@
 package com.soloit.doubleentry.desktop.platform
 
+import com.soloit.doubleentry.platform.bestEffort
 import java.awt.SystemTray
 import java.awt.Toolkit
 import java.awt.TrayIcon
@@ -36,7 +37,7 @@ class Notifications(private val onClick: () -> Unit) {
 
     @Synchronized
     fun remove() {
-        icon?.let { runCatching { SystemTray.getSystemTray().remove(it) } }
+        icon?.let { bestEffort("remove the tray icon") { SystemTray.getSystemTray().remove(it) } }
         icon = null
     }
 }

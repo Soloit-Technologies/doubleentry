@@ -8,6 +8,7 @@ import com.soloit.doubleentry.data.UndoManager
 import com.soloit.doubleentry.domain.Account
 import com.soloit.doubleentry.domain.Asset
 import com.soloit.doubleentry.domain.Transaction
+import com.soloit.doubleentry.platform.bestEffort
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -45,7 +46,7 @@ class AssetDetailViewModel(
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AssetDetailUiState())
 
     init {
-        viewModelScope.launch { runCatching { assets.processWriteoffs(LocalDate.now()) } }
+        viewModelScope.launch { bestEffort("post due write-offs") { assets.processWriteoffs(LocalDate.now()) } }
     }
 
     fun delete() = viewModelScope.launch {

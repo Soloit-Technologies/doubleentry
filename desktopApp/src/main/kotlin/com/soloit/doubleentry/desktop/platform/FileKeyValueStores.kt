@@ -3,6 +3,7 @@ package com.soloit.doubleentry.desktop.platform
 import com.soloit.doubleentry.platform.KeyValueStore
 import com.soloit.doubleentry.platform.KeyValueStores
 import com.soloit.doubleentry.platform.MemoryKeyValueStore
+import com.soloit.doubleentry.platform.bestEffort
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
@@ -37,7 +38,7 @@ class FileKeyValueStores(private val directory: File) : KeyValueStores {
         companion object {
             fun read(file: File): Map<String, Any> {
                 if (!file.exists()) return emptyMap()
-                val properties = Properties().apply { runCatching { file.inputStream().use { load(it) } } }
+                val properties = Properties().apply { bestEffort("read ${file.name}") { file.inputStream().use { load(it) } } }
                 return properties.stringPropertyNames().mapNotNull { key ->
                     val raw = properties.getProperty(key)
                     val value: Any? = when (raw.take(2)) {

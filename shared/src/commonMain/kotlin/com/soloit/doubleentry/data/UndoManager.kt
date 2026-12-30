@@ -1,5 +1,6 @@
 package com.soloit.doubleentry.data
 
+import com.soloit.doubleentry.platform.bestEffort
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -25,6 +26,6 @@ class UndoManager(private val scope: CoroutineScope) {
     fun offerRestore(message: String, ledger: LedgerRepository, stamp: Long) = offer(message) { ledger.restoreDeleted(stamp) }
 
     fun run(event: UndoEvent) {
-        scope.launch { runCatching { event.undo() } }
+        scope.launch { bestEffort("undo a delete") { event.undo() } }
     }
 }

@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import com.soloit.doubleentry.billing.CloudBilling
 import com.soloit.doubleentry.data.local.AppDatabase
+import com.soloit.doubleentry.platform.bestEffort
 import com.soloit.doubleentry.sync.SupabaseConfig
 import com.soloit.doubleentry.system.AppLock
 import com.soloit.doubleentry.system.InvoiceReminders
@@ -69,7 +70,7 @@ class AppContainer(private val context: Context, val appScope: CoroutineScope) {
         appScope.launch {
             combine(sessions.active.flatMapLatest { it.ledger.changes }, preferences.appLock) { _, _ -> }
                 .debounce(1_000)
-                .collect { runCatching { NetWorthWidget.updateAll(context) } }
+                .collect { bestEffort("update the home-screen widget") { NetWorthWidget.updateAll(context) } }
         }
         InvoiceReminders.schedule(context, preferences.reminders.value)
         Shortcuts.publish(context)
@@ -91,7 +92,7 @@ class AppContainer(private val context: Context, val appScope: CoroutineScope) {
         val billing = billing ?: return
         appScope.launch {
             sync.refreshAccess()
-            runCatching { billing.restore(everything = sync.status.value.notBackedUp) }
+            bestEffort("send purchases to the server") { billing.restore(everything = sync.status.value.notBackedUp) }
         }
     }
 }

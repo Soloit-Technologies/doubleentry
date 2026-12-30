@@ -1,5 +1,6 @@
 package com.soloit.doubleentry.domain
 
+import com.soloit.doubleentry.platform.bestEffort
 import org.xml.sax.Attributes
 import org.xml.sax.helpers.DefaultHandler
 import java.io.ByteArrayInputStream
@@ -65,7 +66,7 @@ object Xlsx {
 
     private fun parse(xml: ByteArray, handler: DefaultHandler) {
         val factory = SAXParserFactory.newInstance()
-        runCatching { factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
+        bestEffort("turn off doctypes in the XML parser") { factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
         factory.newSAXParser().parse(ByteArrayInputStream(xml), handler)
     }
 

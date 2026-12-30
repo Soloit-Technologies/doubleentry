@@ -10,6 +10,7 @@ import com.soloit.doubleentry.desktop.platform.BrowserSignIn
 import com.soloit.doubleentry.desktop.platform.DesktopTokenStore
 import com.soloit.doubleentry.desktop.platform.FileKeyValueStores
 import com.soloit.doubleentry.desktop.platform.Notifications
+import com.soloit.doubleentry.platform.bestEffort
 import com.soloit.doubleentry.sync.SupabaseConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -73,7 +74,7 @@ class DesktopContainer(val appScope: CoroutineScope, dataDirectory: File = AppDi
     private suspend fun remindDaily() {
         while (true) {
             core.startupComplete.first { it }
-            runCatching { remind() }
+            bestEffort("show the invoice reminder") { remind() }
             val now = LocalDateTime.now()
             val next = now.toLocalDate().plusDays(1).atTime(LocalTime.of(9, 0))
             delay(ChronoUnit.MILLIS.between(now, next).coerceAtLeast(60_000))
