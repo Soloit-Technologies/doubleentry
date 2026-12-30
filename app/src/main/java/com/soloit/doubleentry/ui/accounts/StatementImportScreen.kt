@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -500,13 +501,22 @@ private fun NewRow(index: Int, count: Int, row: NewRowUi, onToggle: () -> Unit, 
             TextAndFigures(figures = { MoneyText(row.amount, tone = AmountTone.Signed, showSign = true, modifier = Modifier.alpha(alpha)) }) {
                 Column(Modifier.alpha(alpha)) {
                     Text(row.text.ifBlank { "No text" }, style = MaterialTheme.typography.bodyLarge, maxLines = if (isLargeFont()) 2 else 1, overflow = TextOverflow.Ellipsis)
-                    Text(
-                        "${row.date.formatMedium()} · ${row.counter ?: "Choose account"}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (!row.isBooked && row.included) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = if (isLargeFont()) 2 else 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        // Before the text, so it still shows when a long account name cuts off the "+1".
+                        if (row.isSplit) {
+                            Icon(
+                                Icons.AutoMirrored.Rounded.CallSplit, "Split across ${row.counterAccounts} accounts",
+                                Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                        Text(
+                            "${row.date.formatMedium()} · ${row.counter ?: "Choose account"}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (!row.isBooked && row.included) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = if (isLargeFont()) 2 else 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
         }
