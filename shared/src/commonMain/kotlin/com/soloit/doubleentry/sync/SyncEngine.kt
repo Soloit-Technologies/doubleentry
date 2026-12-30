@@ -1,5 +1,6 @@
 package com.soloit.doubleentry.sync
 
+import com.soloit.doubleentry.data.DepreciationSettler
 import com.soloit.doubleentry.data.LedgerRepository
 import com.soloit.doubleentry.data.local.AppDatabase
 import com.soloit.doubleentry.data.local.SyncDao
@@ -12,6 +13,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import java.time.LocalDate
 
 fun interface AccessTokenProvider {
     suspend fun accessToken(forceRefresh: Boolean): String
@@ -58,7 +60,10 @@ class SyncEngine(
     private val db: AppDatabase,
     private val api: SupabaseApi,
     private val prefs: SyncPreferences,
+    private val today: () -> LocalDate = LocalDate::now,
 ) {
+    private val depreciation = DepreciationSettler(db)
+
     // encodeDefaults + explicit nulls: every row sends every column (bulk upserts need uniform
     // keys, and `deleted_at: null` must be sent to revive a tombstone).
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; explicitNulls = true }
@@ -98,7 +103,8 @@ class SyncEngine(
 
     /**
      * Pulls every table, then advances all watermarks together, so a failure part-way re-reads
-     * every table next time (applying a row twice changes nothing).
+     * every table next time (applying a row twice changes nothing). With everything downloaded,
+     * depreciation postings are made to match their assets; the push that follows uploads that.
      */
     suspend fun pullAll(auth: AccessTokenProvider): PullResult {
         val ledgerId = ledgerId()
@@ -112,6 +118,7 @@ class SyncEngine(
             result.watermark?.let { watermarks[table.remote] = it }
         }
         prefs.setWatermarks(watermarks)
+        if (depreciation.settle(today()) > 0) changed = true
         return PullResult(changed, replaced)
     }
 

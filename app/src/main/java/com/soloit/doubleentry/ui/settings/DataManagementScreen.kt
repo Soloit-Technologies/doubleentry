@@ -165,7 +165,7 @@ fun DataManagementScreen(onBack: () -> Unit) {
         )
         Confirm.Repair -> ConfirmDialog(
             title = "Repair depreciation?",
-            message = "Checks every asset and restores any missing or deleted depreciation postings.",
+            message = "Checks every asset and restores or corrects any depreciation postings that don't match it.",
             confirmLabel = "Repair",
             onConfirm = { confirm = null; vm.repair() },
             onDismiss = { confirm = null },
