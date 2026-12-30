@@ -136,7 +136,12 @@ class AccountLedgerViewModel(
     /** Balances here are signed as shown, like the ones the user reads off the screen and types in. */
     suspend fun bookBalance(date: LocalDate): Long = shown(reconciliations.bookBalance(accountId, date))
 
-    fun reconcile(date: LocalDate, statementBalance: Long) = run { reconciliations.reconcile(accountId, date, shown(statementBalance)) }
+    fun reconcile(date: LocalDate, statementBalance: Long) = run {
+        val account = ledger.getAccount(accountId)
+        val signs = signs.value
+        fun shown(amount: Long) = if (account == null) amount else signs.shown(account.type, amount)
+        reconciliations.reconcile(accountId, date, shown(statementBalance), ::shown)
+    }
 
     fun adjustAndReconcile(date: LocalDate, statementBalance: Long, counterAccountId: String) =
         run { reconciliations.adjustAndReconcile(accountId, date, shown(statementBalance), counterAccountId, "Reconciliation adjustment") }
