@@ -21,7 +21,7 @@ class PurchaseConfirmationTest {
 
     private val confirmation = PurchaseConfirmation(
         verify = { token -> steps += "verify $token"; serverFailure?.let { throw it } },
-        acknowledge = { token -> steps += "acknowledge $token"; true },
+        acknowledge = { token -> steps += "acknowledge $token" },
         state = state,
     )
 
