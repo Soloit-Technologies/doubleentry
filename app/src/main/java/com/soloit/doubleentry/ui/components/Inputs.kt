@@ -18,9 +18,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
@@ -208,6 +210,10 @@ fun DateField(
 /**
  * Text field for money amounts with a decimal keyboard. Focusing it selects the whole amount,
  * so typing replaces a prefilled value instead of appending to it.
+ *
+ * Many decimal keyboards have no minus key. Where an amount can be negative, pass
+ * [onNegativeChange]: the field then starts with a button that shows the sign and flips it, and
+ * [value] holds the amount without it. A minus that is typed or pasted anyway sets [negative].
  */
 @Composable
 fun AmountField(
@@ -219,6 +225,8 @@ fun AmountField(
     isError: Boolean = false,
     imeAction: ImeAction = ImeAction.Next,
     supportingText: String? = null,
+    negative: Boolean = false,
+    onNegativeChange: ((Boolean) -> Unit)? = null,
 ) {
     var field by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
     // The tap that focuses the field moves the cursor to the tap point right after focus is
@@ -232,7 +240,8 @@ fun AmountField(
     OutlinedTextField(
         value = field,
         onValueChange = { new ->
-            val text = new.text.filter { it.isDigit() || it in ".,- " }
+            val text = new.text.filter { it.isDigit() || it in if (onNegativeChange == null) ".,- " else "., " }
+            if (onNegativeChange != null && new.text.any { it == '-' || it == '\u2212' }) onNegativeChange(true)
             if (keepSelection && text == field.text && new.selection.collapsed) {
                 keepSelection = false
                 return@OutlinedTextField
@@ -248,6 +257,13 @@ fun AmountField(
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = imeAction),
         textStyle = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"),
         supportingText = supportingText?.let { { Text(it) } },
+        leadingIcon = onNegativeChange?.let { change ->
+            {
+                IconButton(onClick = { change(!negative) }, enabled = enabled) {
+                    if (negative) Icon(Icons.Rounded.Remove, "Minus. Make positive") else Icon(Icons.Rounded.Add, "Plus. Make negative")
+                }
+            }
+        },
         modifier = modifier.onFocusChanged {
             if (it.isFocused) {
                 field = field.copy(selection = TextRange(0, field.text.length))

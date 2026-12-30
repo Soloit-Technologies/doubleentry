@@ -55,7 +55,7 @@ import io.github.composefluent.icons.regular.Warning
 fun AccountsPage() {
     val app = LocalApp.current
     val core = app.core
-    val vm = rememberViewModel { AccountsViewModel(core.ledger, core.reconciliations, core.startupComplete) }
+    val vm = rememberViewModel { AccountsViewModel(core.ledger, core.reconciliations, core.preferences.amountSigns, core.startupComplete) }
     val state by vm.state.collectAsState()
     var selectedAccount by remember { mutableStateOf<String?>(null) }
     var selectedTransaction by remember { mutableStateOf<String?>(null) }
