@@ -23,8 +23,9 @@ billing = "9.2.1"
 credentials = "1.6.0"
 googleid = "1.2.1"
 sqlite = "2.7.1"
-composeMultiplatform = "1.12.2"
+composeMultiplatform = "1.13.0"
 composeFluent = "v0.1.0"
+haze = "1.7.3"
 jna = "5.19.1"
 lifecycleMultiplatform = "2.11.0"
 
@@ -39,6 +40,7 @@ androidx-lifecycle-process = { group = "androidx.lifecycle", name = "lifecycle-p
 androidx-navigation-compose = { group = "androidx.navigation", name = "navigation-compose", version.ref = "navigation" }
 
 compose-fluent = { group = "io.github.compose-fluent", name = "fluent", version.ref = "composeFluent" }
+haze = { group = "dev.chrisbanes.haze", name = "haze", version.ref = "haze" }
 compose-fluent-icons = { group = "io.github.compose-fluent", name = "fluent-icons-extended", version.ref = "composeFluent" }
 jetbrains-lifecycle-viewmodel-compose = { group = "org.jetbrains.androidx.lifecycle", name = "lifecycle-viewmodel-compose", version.ref = "lifecycleMultiplatform" }
 jna-platform = { group = "net.java.dev.jna", name = "jna-platform", version.ref = "jna" }
