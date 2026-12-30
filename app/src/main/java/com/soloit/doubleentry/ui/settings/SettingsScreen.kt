@@ -57,7 +57,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -70,7 +69,6 @@ import java.net.URLEncoder
 import com.soloit.doubleentry.ui.LocalAppContainer
 import com.soloit.doubleentry.ui.components.GroupedItem
 import com.soloit.doubleentry.ui.components.IconAvatar
-import com.soloit.doubleentry.ui.components.isLargeFont
 import com.soloit.doubleentry.ui.components.MessageDialog
 import com.soloit.doubleentry.ui.components.SectionHeader
 import com.soloit.doubleentry.ui.components.SegmentedChoice
@@ -340,8 +338,7 @@ internal fun SettingRow(
     trailing: (@Composable () -> Unit)? = null,
 ) {
     ListItem(
-        // A large font wraps the same subtitle onto twice the lines.
-        supportingContent = subtitle?.let { { Text(it, maxLines = if (isLargeFont()) 4 else 2, overflow = TextOverflow.Ellipsis) } },
+        supportingContent = subtitle?.let { { Text(it) } },
         leadingContent = { IconAvatar(icon, MaterialTheme.colorScheme.primary) },
         trailingContent = trailing ?: if (chevron) ({ Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) }) else null,
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
