@@ -10,8 +10,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextObfuscationMode
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -24,7 +26,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.soloit.doubleentry.data.ReminderPrefs
 import com.soloit.doubleentry.data.ThemeMode
@@ -36,6 +37,7 @@ import com.soloit.doubleentry.desktop.ui.components.Card
 import com.soloit.doubleentry.desktop.ui.components.DetailRow
 import com.soloit.doubleentry.desktop.ui.components.Layer
 import com.soloit.doubleentry.desktop.ui.components.rememberViewModel
+import com.soloit.doubleentry.platform.bestEffort
 import com.soloit.doubleentry.sync.SignInChoice
 import com.soloit.doubleentry.sync.SignInQuestion
 import com.soloit.doubleentry.sync.SupabaseApi
@@ -51,6 +53,7 @@ import io.github.composefluent.component.ContentDialog
 import io.github.composefluent.component.ContentDialogButton
 import io.github.composefluent.component.ProgressRing
 import io.github.composefluent.component.RadioButton
+import io.github.composefluent.component.SecureTextField
 import io.github.composefluent.component.SubtleButton
 import io.github.composefluent.component.Switcher
 import io.github.composefluent.component.Text
@@ -202,21 +205,26 @@ private fun CloudSection() {
  * as when a session is renewed. [onQuestion] receives the sign-in question, if any.
  */
 @Composable
-private fun EmailSignIn(onQuestion: (SignInQuestion?) -> Unit, email: String = "", label: String = "Sign in") {
+internal fun EmailSignIn(
+    onQuestion: (SignInQuestion?) -> Unit,
+    email: String = "",
+    label: String = "Sign in",
+    signIn: suspend (email: String, password: String) -> SignInQuestion? = LocalApp.current.core.sync::signIn,
+) {
     val app = LocalApp.current
     val scope = rememberCoroutineScope()
     var address by remember { mutableStateOf(email) }
-    var password by remember { mutableStateOf("") }
+    val password = remember { TextFieldState() }
     var busy by remember { mutableStateOf(false) }
-    val ready = !busy && address.isNotBlank() && password.isNotEmpty()
+    val ready = !busy && address.isNotBlank() && password.text.isNotEmpty()
 
-    fun signIn() {
+    fun submit() {
         if (!ready) return
         busy = true
         scope.launch {
             try {
-                onQuestion(app.core.sync.signIn(address, password))
-                password = ""
+                onQuestion(signIn(address, password.text.toString()))
+                password.clearText()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -232,13 +240,13 @@ private fun EmailSignIn(onQuestion: (SignInQuestion?) -> Unit, email: String = "
             address, { address = it }, Modifier.fillMaxWidth(), singleLine = true, header = { Text("Email") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
         )
-        TextField(
-            password, { password = it }, Modifier.fillMaxWidth(), singleLine = true, header = { Text("Password") },
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { signIn() }),
+        SecureTextField(
+            password, Modifier.fillMaxWidth(), header = { Text("Password") },
+            keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+            onKeyboardAction = { submit() },
+            textObfuscationMode = TextObfuscationMode.Hidden,
         )
-        AccentButton(onClick = ::signIn, disabled = !ready) { Text(if (busy) "Signing in…" else label) }
+        AccentButton(onClick = ::submit, disabled = !ready) { Text(if (busy) "Signing in…" else label) }
     }
 }
 
@@ -359,8 +367,8 @@ private fun AboutSection() {
         DetailRow("Version", BuildConfig.VERSION_NAME)
         DetailRow("Data folder", AppDirectories.data.path)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { runCatching { Desktop.getDesktop().open(AppDirectories.data) } }) { Text("Open data folder") }
-            Button(onClick = { runCatching { Desktop.getDesktop().browse(java.net.URI("https://github.com/Soloit-Technologies/doubleentry")) } }) { Text("Source code") }
+            Button(onClick = { bestEffort("open the data folder") { Desktop.getDesktop().open(AppDirectories.data) } }) { Text("Open data folder") }
+            Button(onClick = { bestEffort("open the source code page") { Desktop.getDesktop().browse(java.net.URI("https://github.com/Soloit-Technologies/doubleentry")) } }) { Text("Source code") }
         }
         Secondary("DoubleEntry is free software under the Mozilla Public License 2.0.")
     }

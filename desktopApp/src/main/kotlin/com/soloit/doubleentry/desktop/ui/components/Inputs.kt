@@ -89,7 +89,7 @@ fun parseDate(text: String, today: LocalDate = LocalDate.now()): LocalDate? {
     if (s.isEmpty()) return null
     s.toIntOrNull()?.let { day -> return runCatching { today.withDayOfMonth(day) }.getOrNull() }
     for (format in listOf(DateTimeFormatter.ISO_LOCAL_DATE, shortDate, mediumDate)) {
-        runCatching { return LocalDate.parse(s, format) }
+        runCatching { LocalDate.parse(s, format) }.getOrNull()?.let { return it }
     }
     return null
 }

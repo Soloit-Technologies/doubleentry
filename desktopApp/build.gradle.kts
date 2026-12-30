@@ -45,6 +45,11 @@ dependencies {
     implementation(compose.desktop.currentOs)
     implementation(libs.compose.fluent)
     implementation(libs.compose.fluent.icons)
+    constraints {
+        implementation(libs.haze) {
+            because("the version Compose Fluent 0.1.0 brings in calls a function Compose 1.13 removed, and crashes when drawing")
+        }
+    }
     implementation(libs.jetbrains.lifecycle.viewmodel.compose)
     implementation(libs.kotlinx.coroutines.swing)
     implementation(libs.androidx.sqlite.bundled)

@@ -1,3 +1,5 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.android.kotlin.multiplatform.library)
@@ -15,6 +17,11 @@ kotlin {
             version = release(37) { minorApiLevel = 1 }
         }
         minSdk = 26
+        // The app's target: it can't inline functions from code built for a newer one, and the
+        // default is whatever JDK runs the build.
+        compilerOptions {
+            jvmTarget.set(JvmTarget.JVM_17)
+        }
     }
     jvm()
 

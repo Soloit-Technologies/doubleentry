@@ -11,7 +11,8 @@ billing need the device test and the rollout.
 - [ ] All workflows are green on the release commit: *Android*, *Sync contract* and *Supabase*.
 - [ ] The Supabase project has backups you have restored at least once: daily backups (Pro plan)
       or point-in-time recovery (*Database → Backups*). Before `db push` applies new migrations,
-      also take a dump yourself: `supabase db dump --data-only -f backup-$(date +%F).sql`.
+      also take a dump yourself: `supabase db dump --remote --data-only -f backup-$(date +%F).sql`
+      (Supabase CLI v3; without `--remote` it dumps the local database).
 - [ ] The switch that stops sync works on the real project: with a test device signed in, run
       `update public.service_control set sync_paused = true;` and check that the app shows
       *Cloud sync is paused for maintenance*. Make a change, set it back to `false`, and check

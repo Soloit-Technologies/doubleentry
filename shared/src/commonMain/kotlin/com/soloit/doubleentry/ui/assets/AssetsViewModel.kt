@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.soloit.doubleentry.data.AssetRepository
 import com.soloit.doubleentry.domain.Asset
+import com.soloit.doubleentry.platform.bestEffort
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -35,7 +36,7 @@ class AssetsViewModel(private val repository: AssetRepository) : ViewModel() {
 
     init {
         // Post any write-offs that became due so the values shown are current.
-        viewModelScope.launch { runCatching { repository.processWriteoffs(LocalDate.now()) } }
+        viewModelScope.launch { bestEffort("post due write-offs") { repository.processWriteoffs(LocalDate.now()) } }
     }
 
     fun setQuery(value: String) { query.value = value }

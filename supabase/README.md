@@ -79,11 +79,13 @@ Sync rules the schema relies on:
 
 ## First-time setup against your existing project
 
+The commands here need Supabase CLI v3 or later. Without `--remote`, it works on the local stack.
+
 ```bash
 supabase login
-supabase link --project-ref <project-ref>
-supabase migration list            # what the project has recorded as applied
-supabase db push --include-all     # applies anything not yet recorded
+supabase link <project-ref>
+supabase migration list --remote          # what the project has recorded as applied
+supabase db push --remote --include-all   # applies anything not yet recorded
 ```
 
 `--include-all` is needed because the core migration is dated before the two invoice/settings
@@ -96,7 +98,7 @@ dashboard is safe. Policies and indexes that were made by hand in the dashboard 
 ```bash
 supabase migration new add_something      # creates supabase/migrations/<timestamp>_add_something.sql
 # write the SQL, then:
-supabase db push                          # or merge to main and let GitHub Actions apply it
+supabase db push --remote                 # or merge to main and let GitHub Actions apply it
 ```
 
 If you add or rename a column, update the matching row class in `SyncRows.kt` and the Room
@@ -117,7 +119,7 @@ branch can read them:
 | Secret | `production` | `SUPABASE_DB_PASSWORD` | optional, the project's database password |
 
 Pushes to `main` then apply pending migrations once approved. Pull requests don't get the
-secrets; preview pending migrations locally with `supabase db push --dry-run --include-all`.
+secrets; preview pending migrations locally with `supabase db push --remote --dry-run --include-all`.
 
 ## Local development
 

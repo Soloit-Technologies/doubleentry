@@ -145,11 +145,11 @@ class CloudBilling(context: Context, private val sync: SyncManager, private val 
     }
 
     /** Acknowledges a purchase with Google; one that fails is acknowledged when the app next opens ([restore]). */
-    private suspend fun acknowledge(purchaseToken: String): Boolean {
+    private suspend fun acknowledge(purchaseToken: String) {
         val result = client.acknowledgePurchase(AcknowledgePurchaseParams.newBuilder().setPurchaseToken(purchaseToken).build())
-        val ok = result.responseCode == BillingClient.BillingResponseCode.OK
-        if (!ok) Log.w(TAG, "Purchase not acknowledged: ${result.responseCode} ${result.debugMessage}")
-        return ok
+        if (result.responseCode != BillingClient.BillingResponseCode.OK) {
+            Log.w(TAG, "Purchase not acknowledged: ${result.responseCode} ${result.debugMessage}")
+        }
     }
 
     private suspend fun connect(): Boolean = connectLock.withLock {
@@ -208,13 +208,13 @@ class CloudBilling(context: Context, private val sync: SyncManager, private val 
  */
 internal class PurchaseConfirmation(
     private val verify: suspend (purchaseToken: String) -> Unit,
-    private val acknowledge: suspend (purchaseToken: String) -> Boolean,
+    private val acknowledge: suspend (purchaseToken: String) -> Unit,
     private val state: MutableStateFlow<BillingState>,
 ) {
     private val lock = Mutex()
 
     suspend fun handle(purchase: Purchase) = lock.withLock {
-        if (CloudBilling.PRODUCT_ID !in purchase.products) return@withLock
+        if (purchase.productsList.none { it.productId == CloudBilling.PRODUCT_ID }) return@withLock
         when (purchase.purchaseState) {
             Purchase.PurchaseState.PENDING -> state.update { it.copy(pending = true) }
             Purchase.PurchaseState.PURCHASED -> {

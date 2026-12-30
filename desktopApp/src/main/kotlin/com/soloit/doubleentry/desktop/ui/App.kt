@@ -38,6 +38,7 @@ import com.soloit.doubleentry.desktop.ui.reports.ReportsPage
 import com.soloit.doubleentry.desktop.ui.settings.SettingsPage
 import com.soloit.doubleentry.desktop.ui.transactions.TransactionEditorWindow
 import com.soloit.doubleentry.desktop.ui.transactions.TransactionsPage
+import com.soloit.doubleentry.platform.bestEffort
 import com.soloit.doubleentry.ui.TransactionEditorRoute
 import io.github.composefluent.component.ContentDialog
 import io.github.composefluent.component.Icon
@@ -99,7 +100,7 @@ class AppState(val container: DesktopContainer, val window: ComposeWindow?) {
         if (event.type != KeyEventType.KeyDown || !event.isCtrlPressed) return false
         when (event.key) {
             Key.N -> newTransaction()
-            Key.F -> runCatching { searchFocus.requestFocus() }
+            Key.F -> bestEffort("focus the search field") { searchFocus.requestFocus() }
             Key.One -> section = Section.Accounts
             Key.Two -> section = Section.Activity
             Key.Three -> section = Section.Reports

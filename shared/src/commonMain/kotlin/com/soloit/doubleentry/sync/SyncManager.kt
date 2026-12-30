@@ -3,6 +3,7 @@ package com.soloit.doubleentry.sync
 import com.soloit.doubleentry.data.SyncTrigger
 import com.soloit.doubleentry.data.local.nowMicros
 import com.soloit.doubleentry.platform.Log
+import com.soloit.doubleentry.platform.bestEffort
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -508,16 +509,16 @@ class SyncManager(
     suspend fun inviteDetails(code: String): InviteDetails = authorized { api.inviteDetails(code.trim(), it) }
 
     /** Joins the ledger [code] invites to and returns its id. */
-    suspend fun acceptInvite(code: String): String = authorized { api.acceptInvite(code.trim(), it) }.also { runCatching { refreshLedgers() } }
+    suspend fun acceptInvite(code: String): String = authorized { api.acceptInvite(code.trim(), it) }.also { bestEffort("refresh the ledgers after joining one") { refreshLedgers() } }
 
     suspend fun removeMember(ledgerId: String, userId: String) {
         authorized { api.removeMember(ledgerId, userId, it) }
-        runCatching { refreshLedgers() }
+        bestEffort("refresh the ledgers after removing a member") { refreshLedgers() }
     }
 
     suspend fun renameLedger(ledgerId: String, name: String) {
         authorized { api.renameLedger(ledgerId, name.trim(), it) }
-        runCatching { refreshLedgers() }
+        bestEffort("refresh the ledgers after renaming one") { refreshLedgers() }
     }
 
     /**
