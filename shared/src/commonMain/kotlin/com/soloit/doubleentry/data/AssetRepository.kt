@@ -172,9 +172,7 @@ class AssetRepository(
                     written += slot.amount
                 }
                 if (lastMonth != asset.lastWrittenOffMonth) {
-                    assetDao.upsert(
-                        entity.copy(lastWrittenOffMonth = lastMonth, amountWrittenOffCents = written, updatedAt = nowMicros(), isDirty = true),
-                    )
+                    assetDao.upsert(entity.withProgress(lastMonth, written))
                     changed++
                 }
             }
@@ -207,7 +205,7 @@ class AssetRepository(
                     liveTotal += slot.amount
                 }
                 if (entity.lastWrittenOffMonth != lastLive || entity.amountWrittenOffCents != liveTotal) {
-                    assetDao.upsert(entity.copy(lastWrittenOffMonth = lastLive, amountWrittenOffCents = liveTotal, updatedAt = nowMicros(), isDirty = true))
+                    assetDao.upsert(entity.withProgress(lastLive, liveTotal))
                     assetsChanged = true
                 }
             }
@@ -274,14 +272,6 @@ class AssetRepository(
             existing.description == Depreciation.description(slot.month) &&
             entryDao.allOf(listOf(existing.id)).toSet() == canonicalLines(asset, slot).toSet()
 
-    private fun canonicalLines(asset: Asset, slot: Depreciation.Slot): List<EntryEntity> {
-        val txId = DeterministicIds.writeoffTransactionId(asset.id, slot.month)
-        return listOf(
-            EntryEntity(DeterministicIds.writeoffEntryId(txId, EntryType.Debit), txId, asset.debitAccountId, slot.amount, EntryType.Debit.ordinal),
-            EntryEntity(DeterministicIds.writeoffEntryId(txId, EntryType.Credit), txId, asset.creditAccountId, slot.amount, EntryType.Credit.ordinal),
-        )
-    }
-
     private class Rewrite(val due: List<Depreciation.Slot>, val removed: Set<String>, val changes: WriteoffChanges)
 
     /** How the live postings of [old] have to change for [updated]'s schedule, up to the last completed month. */
@@ -334,6 +324,23 @@ class AssetRepository(
         creditAccountId = creditAccountId,
         updatedAt = now,
         isDirty = true,
+    )
+}
+
+/**
+ * How far the asset is written off. This follows from the asset and the date, so it isn't an edit
+ * and keeps the edit time: otherwise a device posting a new month would overwrite an edit (or
+ * deletion) made on another device that it hasn't downloaded yet.
+ */
+internal fun AssetEntity.withProgress(lastMonth: LocalDate?, writtenOff: Long) =
+    copy(lastWrittenOffMonth = lastMonth, amountWrittenOffCents = writtenOff, isDirty = true)
+
+/** The lines of the depreciation posting for one schedule slot of [asset]. */
+internal fun canonicalLines(asset: Asset, slot: Depreciation.Slot): List<EntryEntity> {
+    val txId = DeterministicIds.writeoffTransactionId(asset.id, slot.month)
+    return listOf(
+        EntryEntity(DeterministicIds.writeoffEntryId(txId, EntryType.Debit), txId, asset.debitAccountId, slot.amount, EntryType.Debit.ordinal),
+        EntryEntity(DeterministicIds.writeoffEntryId(txId, EntryType.Credit), txId, asset.creditAccountId, slot.amount, EntryType.Credit.ordinal),
     )
 }
 
