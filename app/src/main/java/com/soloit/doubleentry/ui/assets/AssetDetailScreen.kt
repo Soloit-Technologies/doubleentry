@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Inventory2
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -54,7 +55,7 @@ import com.soloit.doubleentry.ui.components.BarAction
 import com.soloit.doubleentry.ui.components.OverflowTopAppBar
 
 @Composable
-fun AssetDetailScreen(assetId: String, onBack: () -> Unit, onOpenTransaction: (String) -> Unit) {
+fun AssetDetailScreen(assetId: String, onBack: () -> Unit, onEdit: () -> Unit, onOpenTransaction: (String) -> Unit) {
     val vm = appViewModel { AssetDetailViewModel(it.assets, it.ledger, it.undo, assetId) }
     val state by vm.state.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
@@ -68,7 +69,10 @@ fun AssetDetailScreen(assetId: String, onBack: () -> Unit, onOpenTransaction: (S
                 title = state.asset?.name ?: "Asset",
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } },
                 actions = buildList {
-                    if (state.asset != null) add(BarAction("Delete asset", Icons.Rounded.DeleteOutline) { confirmDelete = true })
+                    if (state.asset != null) {
+                        add(BarAction("Edit asset", Icons.Rounded.Edit, priority = 1, onClick = onEdit))
+                        add(BarAction("Delete asset", Icons.Rounded.DeleteOutline) { confirmDelete = true })
+                    }
                 },
             )
         },
