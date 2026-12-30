@@ -119,7 +119,7 @@ import kotlin.reflect.KClass
 @Serializable data class InvoiceDetailRoute(val id: String)
 @Serializable data class InvoiceEditorRoute(val editId: String? = null)
 @Serializable data class AssetDetailRoute(val id: String)
-@Serializable data object AssetEditorRoute
+@Serializable data class AssetEditorRoute(val editId: String? = null)
 @Serializable data object SettingsRoute
 @Serializable data object CloudSyncRoute
 @Serializable data object LedgersRoute
@@ -315,18 +315,20 @@ fun DoubleEntryRoot(container: AppContainer, launchRequest: LaunchRequest? = nul
                 composable<AssetsRoute> {
                     AssetsScreen(
                         onOpen = { nav.navigate(AssetDetailRoute(it)) },
-                        onNew = { nav.navigate(AssetEditorRoute) },
+                        onNew = { nav.navigate(AssetEditorRoute()) },
                         onOpenSettings = settings,
                     )
                 }
                 composable<AssetDetailRoute> { e ->
+                    val id = e.toRoute<AssetDetailRoute>().id
                     AssetDetailScreen(
-                        assetId = e.toRoute<AssetDetailRoute>().id,
+                        assetId = id,
                         onBack = back,
+                        onEdit = { nav.navigate(AssetEditorRoute(id)) },
                         onOpenTransaction = { nav.navigate(TransactionDetailRoute(it)) },
                     )
                 }
-                composable<AssetEditorRoute> { AssetEditorScreen(onDone = back) }
+                composable<AssetEditorRoute> { e -> AssetEditorScreen(e.toRoute<AssetEditorRoute>().editId, onDone = back) }
 
                 composable<SettingsRoute> {
                     SettingsScreen(

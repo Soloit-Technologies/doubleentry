@@ -96,6 +96,10 @@ interface TransactionDao : SyncDao<TransactionEntity> {
     @Query("SELECT * FROM transactions WHERE deleted_at IS NULL AND date BETWEEN :from AND :to ORDER BY date, id")
     suspend fun liveInRange(from: LocalDate, to: LocalDate): List<TransactionEntity>
 
+    /** Live transactions dated on the last day of a month, as depreciation postings are. */
+    @Query("SELECT * FROM transactions WHERE deleted_at IS NULL AND date = date(date, 'start of month', '+1 month', '-1 day')")
+    suspend fun liveOnMonthEnds(): List<TransactionEntity>
+
     /** Most recent live transactions whose title contains [text] (`%`, `_` and `\` escaped by the caller). */
     @Query(
         """SELECT * FROM transactions WHERE deleted_at IS NULL AND title LIKE '%' || :text || '%' ESCAPE '\'
@@ -198,6 +202,10 @@ interface AssetDao : SyncDao<AssetEntity> {
 
     @Query("SELECT * FROM assets WHERE deleted_at IS NULL ORDER BY name COLLATE NOCASE")
     suspend fun live(): List<AssetEntity>
+
+    /** Every asset, deleted ones included. */
+    @Query("SELECT * FROM assets")
+    suspend fun all(): List<AssetEntity>
 
     @Query("SELECT * FROM assets WHERE id = :id AND deleted_at IS NULL")
     suspend fun liveById(id: String): AssetEntity?

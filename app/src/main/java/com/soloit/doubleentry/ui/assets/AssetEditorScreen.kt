@@ -42,8 +42,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.soloit.doubleentry.data.AssetRepository
 import com.soloit.doubleentry.data.LedgerRepository
+import com.soloit.doubleentry.data.UndoManager
+import com.soloit.doubleentry.data.WriteoffChanges
 import com.soloit.doubleentry.domain.Account
 import com.soloit.doubleentry.domain.AccountType
+import com.soloit.doubleentry.domain.Asset
 import com.soloit.doubleentry.domain.Depreciation
 import com.soloit.doubleentry.domain.Money
 import com.soloit.doubleentry.domain.shortLabel
@@ -52,10 +55,12 @@ import com.soloit.doubleentry.ui.appViewModel
 import com.soloit.doubleentry.ui.components.AccountPickerSheet
 import com.soloit.doubleentry.ui.components.AccountTypeAvatar
 import com.soloit.doubleentry.ui.components.AmountField
+import com.soloit.doubleentry.ui.components.ConfirmDialog
 import com.soloit.doubleentry.ui.components.DateField
 import com.soloit.doubleentry.ui.components.IconAvatar
 import com.soloit.doubleentry.ui.components.SectionCard
 import com.soloit.doubleentry.ui.components.SectionHeader
+import com.soloit.doubleentry.ui.components.isLargeFont
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -74,6 +79,8 @@ data class AssetForm(
     val creditAccountId: String? = null,
     val error: String? = null,
     val saving: Boolean = false,
+    /** Set while the user is asked to confirm rewriting posted depreciation. */
+    val pendingChanges: WriteoffChanges? = null,
     val done: Boolean = false,
 ) {
     val costCents: Long? get() = Money.parse(cost)?.takeIf { it > 0 }
@@ -83,7 +90,7 @@ data class AssetForm(
             debitAccountId != null && creditAccountId != null && debitAccountId != creditAccountId
 }
 
-data class AssetEditorUiState(val form: AssetForm = AssetForm(), val accounts: List<Account> = emptyList()) {
+data class AssetEditorUiState(val isEdit: Boolean = false, val form: AssetForm = AssetForm(), val accounts: List<Account> = emptyList()) {
     private val byId get() = accounts.associateBy { it.id }
     val debitAccount: Account? get() = form.debitAccountId?.let(byId::get)
     val creditAccount: Account? get() = form.creditAccountId?.let(byId::get)
@@ -102,11 +109,38 @@ data class AssetEditorUiState(val form: AssetForm = AssetForm(), val accounts: L
         }
 }
 
-class AssetEditorViewModel(private val assets: AssetRepository, ledger: LedgerRepository) : ViewModel() {
+class AssetEditorViewModel(
+    private val assets: AssetRepository,
+    ledger: LedgerRepository,
+    private val undo: UndoManager,
+    private val editId: String?,
+) : ViewModel() {
     private val form = MutableStateFlow(AssetForm())
+    private var original: Asset? = null
 
-    val state: StateFlow<AssetEditorUiState> = combine(form, ledger.accounts) { f, a -> AssetEditorUiState(f, a) }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, AssetEditorUiState())
+    val state: StateFlow<AssetEditorUiState> = combine(form, ledger.accounts) { f, a -> AssetEditorUiState(editId != null, f, a) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, AssetEditorUiState(isEdit = editId != null))
+
+    init {
+        if (editId != null) {
+            viewModelScope.launch {
+                val asset = assets.getAsset(editId)
+                if (asset == null) {
+                    form.update { it.copy(error = "Asset not found. It may have been deleted on another device.") }
+                    return@launch
+                }
+                original = asset
+                form.value = AssetForm(
+                    name = asset.name,
+                    cost = Money.toInput(asset.cost),
+                    activationDate = asset.activationDate,
+                    usefulLifeMonths = asset.usefulLifeMonths.toString(),
+                    debitAccountId = asset.debitAccountId,
+                    creditAccountId = asset.creditAccountId,
+                )
+            }
+        }
+    }
 
     fun update(transform: (AssetForm) -> AssetForm) = form.update { transform(it).copy(error = null) }
 
@@ -116,22 +150,66 @@ class AssetEditorViewModel(private val assets: AssetRepository, ledger: LedgerRe
         form.update { it.copy(saving = true) }
         viewModelScope.launch {
             try {
-                assets.createAsset(f.name, f.costCents!!, f.activationDate, f.months!!, f.debitAccountId!!, f.creditAccountId!!)
-                // Back-dated assets get their past write-offs right away.
-                assets.processWriteoffs(LocalDate.now())
-                form.update { it.copy(saving = false, done = true) }
+                if (editId == null) {
+                    assets.createAsset(f.name, f.costCents!!, f.activationDate, f.months!!, f.debitAccountId!!, f.creditAccountId!!)
+                    // Back-dated assets get their past write-offs right away.
+                    assets.processWriteoffs(LocalDate.now())
+                    form.update { it.copy(saving = false, done = true) }
+                } else {
+                    val changes = assets.previewUpdate(editId, f.name, f.costCents!!, f.activationDate, f.months!!, f.debitAccountId!!, f.creditAccountId!!)
+                    // Posted depreciation only changes after the user has seen what it does.
+                    if (changes.total > 0) form.update { it.copy(saving = false, pendingChanges = changes) } else applyEdit(f)
+                }
             } catch (e: Exception) {
                 form.update { it.copy(saving = false, error = e.message) }
             }
         }
     }
+
+    fun confirmEdit() {
+        val f = form.value
+        form.update { it.copy(saving = true, pendingChanges = null) }
+        viewModelScope.launch {
+            try {
+                applyEdit(f)
+            } catch (e: Exception) {
+                form.update { it.copy(saving = false, error = e.message) }
+            }
+        }
+    }
+
+    fun cancelEdit() = form.update { it.copy(pendingChanges = null) }
+
+    private suspend fun applyEdit(f: AssetForm) {
+        val id = editId ?: return
+        assets.updateAsset(id, f.name, f.costCents!!, f.activationDate, f.months!!, f.debitAccountId!!, f.creditAccountId!!)
+        original?.let { old ->
+            // Postings follow from the asset, so saving the old values again restores them too.
+            undo.offer("Updated ${f.name.trim()}") {
+                assets.updateAsset(old.id, old.name, old.cost, old.activationDate, old.usefulLifeMonths, old.debitAccountId, old.creditAccountId)
+            }
+        }
+        form.update { it.copy(saving = false, done = true) }
+    }
+}
+
+/** What the user is asked to confirm before an edit rewrites posted depreciation. */
+internal fun WriteoffChanges.confirmationMessage(): String {
+    val parts = listOfNotNull(
+        changed.takeIf { it > 0 }?.let { "change $it" },
+        added.takeIf { it > 0 }?.let { "add $it" },
+        removed.takeIf { it > 0 }?.let { "delete $it" },
+    )
+    val list = if (parts.size <= 1) parts.joinToString() else parts.dropLast(1).joinToString(", ") + " and " + parts.last()
+    val noun = if (total == 1) "depreciation transaction" else "depreciation transactions"
+    return "This will $list $noun in past months, so reports for those months will change too."
 }
 
 private enum class PickerTarget { Debit, Credit }
 
 @Composable
-fun AssetEditorScreen(onDone: () -> Unit) {
-    val vm = appViewModel { AssetEditorViewModel(it.assets, it.ledger) }
+fun AssetEditorScreen(editId: String?, onDone: () -> Unit) {
+    val vm = appViewModel { AssetEditorViewModel(it.assets, it.ledger, it.undo, editId) }
     val state by vm.state.collectAsStateWithLifecycle()
     var picking by remember { mutableStateOf<PickerTarget?>(null) }
     val form = state.form
@@ -140,7 +218,7 @@ fun AssetEditorScreen(onDone: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("New asset") },
+                title = { Text(if (state.isEdit) "Edit asset" else "New asset") },
                 navigationIcon = { IconButton(onClick = onDone) { Icon(Icons.Rounded.Close, "Close") } },
             )
         },
@@ -158,8 +236,10 @@ fun AssetEditorScreen(onDone: () -> Unit) {
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
                 modifier = Modifier.fillMaxWidth(),
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                AmountField(form.cost, { v -> vm.update { it.copy(cost = v) } }, "Purchase price", Modifier.weight(1f))
+            val costField = @Composable { modifier: Modifier ->
+                AmountField(form.cost, { v -> vm.update { it.copy(cost = v) } }, "Purchase price", modifier)
+            }
+            val lifeField = @Composable { modifier: Modifier ->
                 OutlinedTextField(
                     value = form.usefulLifeMonths,
                     onValueChange = { v -> vm.update { it.copy(usefulLifeMonths = v.filter(Char::isDigit)) } },
@@ -167,8 +247,18 @@ fun AssetEditorScreen(onDone: () -> Unit) {
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                     supportingText = form.months?.let { { Text(formatYears(it)) } },
-                    modifier = Modifier.weight(1f),
+                    modifier = modifier,
                 )
+            }
+            if (isLargeFont()) {
+                // Side by side, the labels and the price would be cut off.
+                costField(Modifier.fillMaxWidth())
+                lifeField(Modifier.fillMaxWidth())
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    costField(Modifier.weight(1f))
+                    lifeField(Modifier.weight(1f))
+                }
             }
             DateField("In use since", form.activationDate, { d -> vm.update { it.copy(activationDate = d) } }, Modifier.fillMaxWidth())
 
@@ -195,8 +285,20 @@ fun AssetEditorScreen(onDone: () -> Unit) {
                 Text("Debit and credit accounts must differ.", color = MaterialTheme.colorScheme.error)
             }
             form.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            Button(onClick = vm::save, enabled = form.canSave, modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp)) { Text("Save asset") }
+            Button(onClick = vm::save, enabled = form.canSave, modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
+                Text(if (state.isEdit) "Save changes" else "Save asset")
+            }
         }
+    }
+
+    form.pendingChanges?.let { changes ->
+        ConfirmDialog(
+            title = "Update past depreciation?",
+            message = changes.confirmationMessage(),
+            confirmLabel = "Update",
+            onConfirm = vm::confirmEdit,
+            onDismiss = vm::cancelEdit,
+        )
     }
 
     picking?.let { target ->

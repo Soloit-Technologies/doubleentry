@@ -24,6 +24,7 @@ import androidx.compose.material.icons.rounded.AccountBalance
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.CreditCard
 import androidx.compose.material.icons.rounded.DateRange
 import androidx.compose.material.icons.rounded.EventRepeat
 import androidx.compose.material.icons.rounded.Fingerprint
@@ -56,6 +57,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -68,6 +70,7 @@ import java.net.URLEncoder
 import com.soloit.doubleentry.ui.LocalAppContainer
 import com.soloit.doubleentry.ui.components.GroupedItem
 import com.soloit.doubleentry.ui.components.IconAvatar
+import com.soloit.doubleentry.ui.components.isLargeFont
 import com.soloit.doubleentry.ui.components.MessageDialog
 import com.soloit.doubleentry.ui.components.SectionHeader
 import com.soloit.doubleentry.ui.components.SegmentedChoice
@@ -90,6 +93,7 @@ fun SettingsScreen(
     val context = LocalContext.current
     val hostActivity = LocalActivity.current
     val appearance by container.preferences.appearance.collectAsStateWithLifecycle()
+    val signs by container.preferences.amountSigns.collectAsStateWithLifecycle()
     val reminders by container.preferences.reminders.collectAsStateWithLifecycle()
     val appLock by container.preferences.appLock.collectAsStateWithLifecycle()
     val sync by container.sync.status.collectAsStateWithLifecycle()
@@ -252,6 +256,19 @@ fun SettingsScreen(
                 }
             }
 
+            item { SectionHeader("Amounts in accounts") }
+            item {
+                fun setLiabilities(on: Boolean) = container.preferences.setAmountSigns(signs.copy(liabilitiesAsMoneyOut = on))
+                GroupedItem(0, 1, onClick = { setLiabilities(!signs.liabilitiesAsMoneyOut) }) {
+                    SettingRow(
+                        icon = Icons.Rounded.CreditCard,
+                        title = "Liabilities: purchases as negative",
+                        subtitle = "Card purchases show as minus, repayments as plus",
+                        trailing = { Switch(checked = signs.liabilitiesAsMoneyOut, onCheckedChange = ::setLiabilities) },
+                    )
+                }
+            }
+
             item { SectionHeader("Data") }
             item {
                 GroupedItem(0, 1, onClick = onDataManagement) {
@@ -323,7 +340,8 @@ internal fun SettingRow(
     trailing: (@Composable () -> Unit)? = null,
 ) {
     ListItem(
-        supportingContent = subtitle?.let { { Text(it, maxLines = 2) } },
+        // A large font wraps the same subtitle onto twice the lines.
+        supportingContent = subtitle?.let { { Text(it, maxLines = if (isLargeFont()) 4 else 2, overflow = TextOverflow.Ellipsis) } },
         leadingContent = { IconAvatar(icon, MaterialTheme.colorScheme.primary) },
         trailingContent = trailing ?: if (chevron) ({ Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null) }) else null,
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),

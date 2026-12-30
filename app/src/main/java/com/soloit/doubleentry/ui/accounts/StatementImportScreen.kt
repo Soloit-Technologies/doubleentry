@@ -180,7 +180,13 @@ fun StatementImportScreen(route: StatementImportRoute, onBack: () -> Unit, onOpe
             }
             state.closingBalance?.let { closing -> item { BalanceCheck(state.to!!, closing, state.balanceAfterImport!!) } }
 
-            item { SectionHeader("New (${state.newRows.size})") }
+            item {
+                SectionHeader("New (${state.newRows.size})") {
+                    if (state.newRows.size > 1) {
+                        TextButton(onClick = vm::toggleAll) { Text(if (state.toImport.isEmpty()) "Tick all" else "Untick all") }
+                    }
+                }
+            }
             if (state.newRows.isEmpty()) {
                 item { EmptyState(Icons.Rounded.CheckCircle, "Nothing new", "Every row in the file is already in the ledger.") }
             } else {

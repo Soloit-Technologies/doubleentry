@@ -338,8 +338,8 @@ class LedgerRepository(
         db.assets().live().any { transactionId in Depreciation.writeoffIds(it.toDomain()) }
 
     /**
-     * Deletes a transaction. Automatic depreciation postings are owned by their asset and can only
-     * be removed by deleting the asset; invoice postings go with their invoice or its payment.
+     * Deletes a transaction. Automatic depreciation postings are owned by their asset and change
+     * only with it; invoice postings go with their invoice or its payment.
      */
     suspend fun deleteTransaction(id: String): Long {
         if (isDepreciationTransaction(id)) throw LedgerException(DEPRECIATION_MESSAGE)
@@ -408,7 +408,7 @@ class LedgerRepository(
         private const val PERIOD_POSTING_MESSAGE =
             "This posting moves a share of a transaction spread over a period. Edit or delete that transaction instead."
         private const val DEPRECIATION_MESSAGE =
-            "This is an automatic depreciation posting. It changes with its asset; delete the asset to remove its depreciation."
+            "This is an automatic depreciation posting. Edit or delete the asset to change its depreciation."
         private const val INVOICE_MESSAGE =
             "This transaction belongs to an invoice. Change the invoice instead: edit it, undo the payment or delete the invoice."
     }

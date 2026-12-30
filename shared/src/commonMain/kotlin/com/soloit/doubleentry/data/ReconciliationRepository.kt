@@ -46,12 +46,16 @@ class ReconciliationRepository(
     /** The account's balance on its normal side as of [date] (inclusive). */
     suspend fun bookBalance(accountId: String, date: LocalDate): Long = ledger.getBalances(date)[accountId] ?: 0L
 
-    /** Marks the account as matching [statementBalance] on [date]. The ledger must agree. */
-    suspend fun reconcile(accountId: String, date: LocalDate, statementBalance: Long) {
+    /**
+     * Marks the account as matching [statementBalance] on [date]. The ledger must agree.
+     * [statementBalance] is on the account's normal side; [shown] signs the ledger's balance in the
+     * error message the way the user sees it on screen.
+     */
+    suspend fun reconcile(accountId: String, date: LocalDate, statementBalance: Long, shown: (Long) -> Long = { it }) {
         ledger.getAccount(accountId) ?: throw LedgerException("Account not found.")
         val book = bookBalance(accountId, date)
         if (book != statementBalance) {
-            throw LedgerException("The ledger shows ${Money.format(book)} on ${date.formatMedium()}, ${Money.format((book - statementBalance).absoluteValue)} away from the statement.")
+            throw LedgerException("The ledger shows ${Money.format(shown(book))} on ${date.formatMedium()}, ${Money.format((book - statementBalance).absoluteValue)} away from the statement.")
         }
         settings.put(PREFIX + accountId, encode(Reconciliation(accountId, date, statementBalance)))
     }
