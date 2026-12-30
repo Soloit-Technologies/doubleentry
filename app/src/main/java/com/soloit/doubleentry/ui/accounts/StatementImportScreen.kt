@@ -343,6 +343,7 @@ private fun ColumnsCard(state: StatementImportUiState, editing: Boolean, onToggl
                     "Date: ${name(c.date)}",
                     name(c.text)?.let { "Text: $it" },
                     "Amount: $amount",
+                    if (c.amount != null) name(c.direction)?.let { "Debit/credit: $it" } else null,
                     name(c.balance)?.let { "Balance: $it" },
                     if (c.reversed) "signs reversed" else null,
                 ).joinToString(" · "),
@@ -358,6 +359,8 @@ private fun ColumnsCard(state: StatementImportUiState, editing: Boolean, onToggl
             if (c.amount == null) {
                 ColumnDropdown("Money out", state, c.moneyOut, noneLabel = "None") { onChange(c.copy(moneyOut = it)) }
                 ColumnDropdown("Money in", state, c.moneyIn, noneLabel = "None") { onChange(c.copy(moneyIn = it)) }
+            } else {
+                ColumnDropdown("Debit/credit (optional)", state, c.direction, noneLabel = "None") { onChange(c.copy(direction = it)) }
             }
             ColumnDropdown("Balance (optional)", state, c.balance, noneLabel = "None") { onChange(c.copy(balance = it)) }
             Row(

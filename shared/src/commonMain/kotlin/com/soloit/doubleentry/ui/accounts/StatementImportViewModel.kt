@@ -176,7 +176,10 @@ class StatementImportViewModel(
             } catch (e: Exception) {
                 Result.failure(LedgerException("The selected file could not be read."))
             }
-            result.getOrNull()?.let { columns.value = preferences.statementColumns(accountId, it.table.signature) ?: BankStatement.detectColumns(it.table) }
+            result.getOrNull()?.let {
+                val detected = BankStatement.detectColumns(it.table)
+                columns.value = preferences.statementColumns(accountId, it.table.signature, detected) ?: detected
+            }
             loaded.value = result
         }
     }

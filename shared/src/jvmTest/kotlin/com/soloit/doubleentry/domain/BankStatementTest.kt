@@ -94,6 +94,154 @@ class BankStatementTest {
     }
 
     @Test
+    fun norwegianOutAndInColumns() {
+        val (table, columns) = parse(
+            """
+            Dato;Forklaring;Rentedato;Ut fra konto;Inn på konto
+            03.10.2026;REMA 1000;04.10.2026;245,50;
+            01.10.2026;Lønn;01.10.2026;;10 000,00
+            """.trimIndent(),
+        )
+        assertEquals(StatementColumns(date = 0, text = 1, moneyOut = 3, moneyIn = 4), columns)
+        assertEquals(listOf(-245_50L, 10_000_00L), BankStatement.read(table, columns).lines.map { it.amount })
+    }
+
+    @Test
+    fun danishOutAndInColumns() {
+        val (table, columns) = parse(
+            """
+            Valørdato;Bogført;Modtager;Hævet;Indsat;Saldo
+            04.10.2026;03.10.2026;Netto;245,50;;9.754,50
+            01.10.2026;01.10.2026;Løn;;10.000,00;10.000,00
+            """.trimIndent(),
+        )
+        assertEquals(StatementColumns(date = 1, text = 2, moneyOut = 3, moneyIn = 4, balance = 5), columns)
+        assertEquals(listOf(-245_50L, 10_000_00L), BankStatement.read(table, columns).lines.map { it.amount })
+    }
+
+    @Test
+    fun finnishColumnsPreferTheCounterpartyToThePaymentType() {
+        val (table, columns) = parse(
+            """
+            Arvopäivä;Kirjauspäivä;Määrä EUROA;Laji;Selitys;Saaja/Maksaja;Viite;Viesti
+            4.10.2026;3.10.2026;-24,50;162;PKORTTIMAKSU;K-Market;;
+            1.10.2026;1.10.2026;2000,00;506;TILISIIRTO;Työnantaja Oy;;Palkka
+            """.trimIndent(),
+        )
+        assertEquals(StatementColumns(date = 1, text = 5, amount = 2), columns)
+        assertEquals(listOf("K-Market", "Työnantaja Oy"), BankStatement.read(table, columns).lines.map { it.text })
+    }
+
+    @Test
+    fun finnishOutAndInColumns() {
+        val (_, columns) = parse("Pvm;Selite;Otto;Pano;Saldo\n3.10.2026;K-Market;24,50;;975,50\n1.10.2026;Palkka;;1000,00;1000,00\n")
+        assertEquals(StatementColumns(date = 0, text = 1, moneyOut = 2, moneyIn = 3, balance = 4), columns)
+    }
+
+    private fun amounts(text: String) = parse(text).let { (table, columns) -> BankStatement.read(table, columns).lines.map { it.amount } }
+
+    @Test
+    fun debitAndCreditMarkersAfterTheAmountGiveItsSign() {
+        val (table, columns) = parse(
+            """
+            Txn Date,Particulars,Amount,Balance
+            01-Oct-2026,SALARY,"1,50,000.00 CR","1,50,000.00 CR"
+            03-Oct-2026,UPI GROCER,"1,500.00 DR","1,48,500.00 CR"
+            """.trimIndent(),
+        )
+        assertEquals(StatementColumns(date = 0, text = 1, amount = 2, balance = 3), columns)
+        val lines = BankStatement.read(table, columns).lines
+        assertEquals(listOf(150_000_00L, -1_500_00L), lines.map { it.amount })
+        assertEquals(148_500_00L, BankStatement.closingBalance(lines))
+    }
+
+    @Test
+    fun markerNotations() {
+        assertEquals(-1_500_00L, BankStatement.parseAmount("1,500.00(Dr)", '.'))
+        assertEquals(1_500_00L, BankStatement.parseAmount("INR 1,500.00 Cr.", '.'))
+        assertEquals(-1_500_00L, BankStatement.parseAmount("1.500,00 DB", ','))
+        assertEquals(-1_500_00L, BankStatement.parseAmount("-1,500.00 DR", '.'))
+        assertEquals(-500_00L, BankStatement.parseAmount("DR 500", '.'))
+        assertEquals(500_00L, BankStatement.parseAmount("500 kr", ','))
+    }
+
+    @Test
+    fun aMarkerColumnGivesTheSign() {
+        val (table, columns) = parse(
+            """
+            Date,Narration,Amount,Dr/Cr,Balance,Dr/Cr
+            03/10/2026,ATM,500.00,DR,"9,500.00",CR
+            01/10/2026,SALARY,"10,000.00",CR,"10,000.00",CR
+            """.trimIndent(),
+        )
+        assertEquals(StatementColumns(date = 0, text = 1, amount = 2, balance = 4, direction = 3), columns)
+        assertEquals(listOf(-500_00L, 10_000_00L), BankStatement.read(table, columns).lines.map { it.amount })
+    }
+
+    @Test
+    fun rowsWithoutAMarkerGoTheOtherWayWhenOnlyOneDirectionIsMarked() {
+        assertEquals(listOf(-500_00L, 900_00L), amounts("Date,Text,Amount\n2026-10-03,A,500.00 DB\n2026-10-01,B,900.00\n"))
+        assertEquals(listOf(-500_00L, 900_00L), amounts("Date,Text,Amount\n2026-10-03,A,500.00\n2026-10-01,B,900.00 CR\n"))
+    }
+
+    @Test
+    fun rowsWithAnUnclearDirectionAreSkipped() {
+        val text = "Date,Text,Amount,Type\n" + (1..8).joinToString("") { "2026-10-0$it,A,5.00,${if (it % 2 == 0) "DR" else "CR"}\n" } + "2026-10-09,B,7.00,HOLD\n"
+        val (table, columns) = parse(text)
+        assertEquals(3, columns.direction)
+        assertEquals(listOf(8), BankStatement.read(table, columns).skipped)
+    }
+
+    @Test
+    fun signedAmountsKeepTheirSignsNextToATypeColumn() {
+        val (table, columns) = parse("Details,Posting Date,Description,Amount\nDEBIT,10/13/2026,Shop,-4.50\nCREDIT,10/01/2026,Pay,12.00\n")
+        assertNull(columns.direction)
+        assertEquals(listOf(-4_50L, 12_00L), BankStatement.read(table, columns).lines.map { it.amount })
+    }
+
+    @Test
+    fun indonesianHeadersMarkersAndMonths() {
+        val (table, columns) = parse(
+            """
+            Tanggal;Keterangan;Jumlah;D/K;Saldo
+            01 Agu 2026;GAJI;5.000.000,00;K;5.000.000,00
+            03 Okt 2026;TARIK TUNAI;500.000,00;D;4.500.000,00
+            """.trimIndent(),
+        )
+        assertEquals(StatementColumns(date = 0, text = 1, amount = 2, balance = 4, direction = 3), columns)
+        val lines = BankStatement.read(table, columns).lines
+        assertEquals(listOf(LocalDate.of(2026, 8, 1), LocalDate.of(2026, 10, 3)), lines.map { it.date })
+        assertEquals(listOf(5_000_000_00L, -500_000_00L), lines.map { it.amount })
+    }
+
+    @Test
+    fun indianWithdrawalAndDepositColumns() {
+        val (_, columns) = parse(
+            """
+            Date,Narration,Chq./Ref.No.,Value Dt,Withdrawal Amt.,Deposit Amt.,Closing Balance
+            01/10/26,SALARY,0001,01/10/26,,"10,000.00","10,000.00"
+            03/10/26,UPI,0002,03/10/26,500.00,,"9,500.00"
+            """.trimIndent(),
+        )
+        assertEquals(StatementColumns(date = 0, text = 1, moneyOut = 4, moneyIn = 5, balance = 6), columns)
+    }
+
+    @Test
+    fun theRunningBalanceDecidesBetweenDayFirstAndMonthFirst() {
+        fun dates(rows: String) = parse("Date,Description,Amount,Balance\n$rows").let { (t, c) -> BankStatement.read(t, c).lines.map { it.date } }
+        // Oldest first: September 12 comes before October 2, December 9 would not come before February 10.
+        assertEquals(
+            listOf(LocalDate.of(2026, 9, 12), LocalDate.of(2026, 10, 2)),
+            dates("09/12/2026,Pay,100.00,100.00\n10/02/2026,Shop,-30.00,70.00\n"),
+        )
+        // Both readings fit the order: day first, as without a balance.
+        assertEquals(
+            listOf(LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 3)),
+            dates("01/10/2026,Pay,100.00,100.00\n03/10/2026,Shop,-30.00,70.00\n"),
+        )
+    }
+
+    @Test
     fun monthFirstDatesAreUsedWhenDayFirstDoesNotFit() {
         val (table, columns) = parse("Date,Payee,Amount\n10/13/2026,Coffee,-4.50\n10/01/2026,Refund,12.00\n")
         assertEquals(
