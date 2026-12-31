@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.soloit.doubleentry.domain.ReconciliationStatus
 import com.soloit.doubleentry.domain.Account
+import com.soloit.doubleentry.domain.DefaultAccountPlan
 import com.soloit.doubleentry.domain.Money
 import com.soloit.doubleentry.domain.label
 import com.soloit.doubleentry.ui.LocalAppContainer
@@ -329,7 +330,7 @@ private fun WelcomeCard(
                 }
                 OutlinedButton(onClick = onStartFromScratch, modifier = Modifier.fillMaxWidth()) { Text("Start from scratch") }
                 Text(
-                    "The default plan has about 60 accounts (cash, bank, loans, salary, housing, food …). You can rename or delete them later.",
+                    "The default plan has ${DefaultAccountPlan.accounts.size} accounts (cash, bank, loans, salary, housing, food …). You can rename or delete them later.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
