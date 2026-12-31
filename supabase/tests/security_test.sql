@@ -10,7 +10,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set search_path = public, extensions;
 
-select plan(63);
+select plan(67);
 
 -- -----------------------------------------------------------------------------
 -- Guards for whatever is added later
@@ -46,6 +46,16 @@ select is(
      and has_table_privilege('authenticated', c.oid, 'delete, truncate')),
   null,
   'signed in, no table can be deleted from or truncated');
+
+select is(
+  (select array_agg(c.relname::text order by c.relname) from pg_class c join pg_namespace n on n.oid = c.relnamespace
+   where n.nspname = 'public' and c.relkind = 'r'
+     and has_table_privilege('authenticated', c.oid, 'update')
+     and exists (select 1 from pg_attribute a where a.attrelid = c.oid and a.attname = 'ledger_id' and not a.attisdropped)
+     and not exists (select 1 from pg_trigger t
+                     where t.tgrelid = c.oid and t.tgfoid = 'public.refuse_ledger_change()'::regprocedure and t.tgenabled <> 'D')),
+  null,
+  'every table whose rows users can update keeps them in their ledger');
 
 -- -----------------------------------------------------------------------------
 -- A ledger with an owner (who has cloud access), an editor, a viewer, and a stranger
@@ -143,6 +153,24 @@ select throws_ok(
   '42501', null, 'members can''t be changed directly');
 select is((select role from public.ledger_members where user_id = '33333333-3333-4333-8333-333333333333'), 'viewer',
   'a viewer can''t promote themselves');
+
+-- With cloud access of their own (which everyone has during early access) they can write one ledger:
+-- theirs. Rows of the shared one can't be taken there.
+reset role;
+insert into public.cloud_subscriptions (user_id, source, state) values
+  ('33333333-3333-4333-8333-333333333333', 'complimentary', 'active');
+set local role authenticated;
+select isnt(public.own_ledger(), 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'a viewer has a ledger of their own');
+insert into public.accounts (ledger_id, id, number, name, type, modified_at)
+values ((select public.own_ledger()), 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', 1910, 'My bank', 0, '2026-09-01T00:00:00Z');
+select throws_ok(
+  $$ update public.accounts set ledger_id = (select public.own_ledger()), modified_at = now() where id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb' $$,
+  '42501', 'A row can''t be moved to another ledger', 'a viewer can''t move a row to their own ledger');
+select lives_ok(
+  $$ insert into public.accounts (ledger_id, id, number, name, type, modified_at)
+     values ((select public.own_ledger()), 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', 1910, 'My bank account', 0, now())
+     on conflict (ledger_id, id) do update set ledger_id = excluded.ledger_id, name = excluded.name, modified_at = excluded.modified_at $$,
+  'an upsert that names the ledger the row is already in goes through, like the app''s');
 
 -- -----------------------------------------------------------------------------
 -- The editor

@@ -30,6 +30,8 @@ supabase/
 | `20261019000000_tighten_table_grants.sql` | Table privileges no wider than the policies: nothing for signed-out users, no delete or truncate for signed-in users, only select on `ledgers`, `ledger_members` and `cloud_subscriptions`, nothing on `ledger_invites`; the same defaults for tables added later |
 | `20261020000000_ledger_replacement.sql` | A replaced ledger refuses older edits: `ledgers.replaced_at`, `mark_ledger_replaced()` (called by the app when an import, "delete all" or a sign-in replaces the cloud ledger) and a trigger that skips writes edited before then, such as an offline device's |
 | `20261021000000_early_access_and_limits.sql` | Free backup during early access (`early_access` rows in `cloud_subscriptions` for every account, switched by `service_control.early_access`), a storage allowance per ledger that grows with its age (`ledger_usage`, `ledger_allowance()`, `service_control.ledger_quota_*`, `ledger_full`), a cron job that measures the database and ends early access or refuses new rows when it nears the plan's size (`check_database_size()`), at most 20 members and 20 open invites per ledger (see [Early access](#early-access) and [Limits](#limits)) |
+| `20261022000000_refuse_email_signups.sql` | A before-user-created hook that refuses every email sign-up, so password accounts are only made by hand |
+| `20261231000000_rows_stay_in_their_ledger.sql` | A trigger on every synced table that refuses to change a row's `ledger_id`, so a member can't move a shared ledger's rows to a ledger of their own |
 
 Every migration is idempotent (`create … if not exists`, `drop policy if exists` + `create`) and
 leaves existing data alone. That matters because the four core tables were originally created
@@ -67,7 +69,7 @@ Sync rules the schema relies on:
   an older edit; when the server doesn't hold the row at all, the app drops it locally.
 - **Rows belong to ledgers.** `ledger_id` is part of every primary and foreign key: ids only need to be
   unique per ledger. Reading needs membership of the ledger (`ledger_members`); writing needs the
-  owner or editor role.
+  owner or editor role. A row never changes ledger.
 - **Uploads need the owner's cloud access.** Insert and update policies require the ledger's owner to
   have a `cloud_subscriptions` row whose `expires_at` is null or in the future, so the owner's
   subscription covers every member. Without it PostgREST answers 403 (`42501`); the app then keeps
