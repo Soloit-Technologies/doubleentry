@@ -1,0 +1,6 @@
+- Card and loan balances now show what you owe as a minus. Change it in Settings, Amounts in accounts.
+- Edit an asset, and its depreciation follows.
+- Import .xls bank statements, debit/credit columns and more languages.
+- Depreciation and invoice transactions are now changed from their asset or invoice. With cloud backup, depreciation you edited by hand returns to the asset's amounts.
+- Undo an invoice payment.
+- Easier to read with large fonts.
