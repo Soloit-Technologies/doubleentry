@@ -1,13 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Session tokens are encrypted with a device-bound Keystore key, so they can never be restored
-     elsewhere; the sync state only makes sense together with them. -->
+<!-- The ledgers and the settings in AppPreferences. Everything else is left out, above all:
+     * supabase_tokens: encrypted with a device-bound Keystore key, so it can never be restored elsewhere.
+     * supabase_sync and supabase_sync.<ledger id>: the sync state only makes sense together with the
+       tokens. There is one file per shared ledger and rules can't match a pattern, which is why
+       this lists what to include instead. A new preference file has to be added here to be backed up. -->
 <data-extraction-rules>
     <cloud-backup>
-        <exclude domain="sharedpref" path="supabase_tokens.xml" />
-        <exclude domain="sharedpref" path="supabase_sync.xml" />
+        <include domain="database" path="." />
+        <include domain="sharedpref" path="appearance.xml" />
+        <include domain="sharedpref" path="device.xml" />
+        <include domain="sharedpref" path="statementImport.xml" />
     </cloud-backup>
     <device-transfer>
-        <exclude domain="sharedpref" path="supabase_tokens.xml" />
-        <exclude domain="sharedpref" path="supabase_sync.xml" />
+        <include domain="database" path="." />
+        <include domain="sharedpref" path="appearance.xml" />
+        <include domain="sharedpref" path="device.xml" />
+        <include domain="sharedpref" path="statementImport.xml" />
     </device-transfer>
 </data-extraction-rules>

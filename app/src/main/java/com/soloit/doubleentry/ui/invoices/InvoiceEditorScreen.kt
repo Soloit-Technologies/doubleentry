@@ -3,6 +3,7 @@ package com.soloit.doubleentry.ui.invoices
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -53,6 +54,7 @@ import com.soloit.doubleentry.ui.components.LineInput
 import com.soloit.doubleentry.ui.components.Lines
 import com.soloit.doubleentry.ui.components.LinesEditor
 import com.soloit.doubleentry.ui.components.SectionHeader
+import com.soloit.doubleentry.ui.components.isLargeFont
 import com.soloit.doubleentry.ui.transactions.BookingLines
 import com.soloit.doubleentry.ui.transactions.EditorStatus
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -214,11 +216,16 @@ fun InvoiceEditorScreen(editId: String?, onDone: () -> Unit) {
                 modifier = Modifier.fillMaxWidth(),
             )
             AmountField(state.form.amountDue, vm::setAmountDue, "Amount due", Modifier.fillMaxWidth())
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                DateField("Invoice date", state.form.invoiceDate, vm::setInvoiceDate, Modifier.weight(1f))
-                DateField("Due date", state.form.dueDate, vm::setDueDate, Modifier.weight(1f))
+            if (isLargeFont()) {
+                DateField("Invoice date", state.form.invoiceDate, vm::setInvoiceDate, Modifier.fillMaxWidth())
+                DateField("Due date", state.form.dueDate, vm::setDueDate, Modifier.fillMaxWidth())
+            } else {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    DateField("Invoice date", state.form.invoiceDate, vm::setInvoiceDate, Modifier.weight(1f))
+                    DateField("Due date", state.form.dueDate, vm::setDueDate, Modifier.weight(1f))
+                }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
                 Text("Due in", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 listOf(10L, 30L, 60L).forEach { days -> AssistChip(onClick = { vm.dueIn(days) }, label = { Text("$days days") }) }
             }

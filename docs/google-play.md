@@ -91,7 +91,7 @@ not a personal one.
 
 ## Every release
 
-1. Raise `versionCode` (always) and `versionName` in `app/build.gradle.kts`.
+1. Raise `app.versionCode` (always) and `app.versionName` in `gradle.properties`.
 2. Add `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt` (500 characters max) and
    paste it as the release notes.
 3. Tag and push, e.g. `git tag v2.0.1 && git push origin v2.0.1`, then promote the release in the
@@ -153,9 +153,10 @@ server enforces this is in [`supabase/README.md`](../supabase/README.md#accounts
 6. **Sign in with Google.** Create the OAuth clients, including one for the Play app signing key's
    SHA-1 (README → *Sign in with Google*). Without that one, Google sign-in fails in the app
    installed from Play while it works in your own builds.
-7. **Turn it on in the build.** Set the repository variables `CLOUD_SYNC_ENABLED=true`,
-   `SUPABASE_URL`, `SUPABASE_ANON_KEY` and `GOOGLE_WEB_CLIENT_ID` (see `release.yml`). The build
-   fails if backup is on without them.
+7. **Turn it on in the build.** Set the variables `CLOUD_SYNC_ENABLED=true`, `SUPABASE_URL`,
+   `SUPABASE_ANON_KEY` and `GOOGLE_WEB_CLIENT_ID` in the `play-release` environment (see
+   `release.yml`). The build fails if backup is on without them. The *Supabase health check*
+   workflow reads the same ones.
 
 ### Testing purchases
 

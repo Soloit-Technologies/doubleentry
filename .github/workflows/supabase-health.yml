@@ -4,9 +4,10 @@ name: Supabase health check
 # project. It is open to the anon key and runs a database query without touching any user data,
 # so a failure here means the app can't reach the backend either.
 #
-# Uses the SUPABASE_URL and SUPABASE_ANON_KEY repository variables the builds already read; without
-# them the job is skipped. GitHub turns scheduled workflows off after 60 days without a commit to
-# the repository, and emails a warning first; re-enable it under Actions if that happens.
+# Uses the SUPABASE_URL and SUPABASE_ANON_KEY variables of the `play-release` environment, the ones
+# release builds are made with, and fails without them. `deployment: false` keeps the runs out of
+# the environment's deployment history. GitHub turns scheduled workflows off after 60 days without a
+# commit to the repository, and emails a warning first; re-enable it under Actions if that happens.
 
 on:
   schedule:
@@ -17,14 +18,20 @@ permissions: {}
 
 jobs:
   check:
-    if: vars.SUPABASE_URL != '' && vars.SUPABASE_ANON_KEY != ''
     runs-on: ubuntu-latest
+    environment:
+      name: play-release
+      deployment: false
     steps:
       - name: Call sync_control()
         env:
           SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
         run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "::error::SUPABASE_URL and SUPABASE_ANON_KEY are not set in the play-release environment"
+            exit 1
+          fi
           curl --fail-with-body --silent --show-error --retry 3 --retry-all-errors \
             -X POST "$SUPABASE_URL/rest/v1/rpc/sync_control" \
             -H "apikey: $SUPABASE_ANON_KEY" \
