@@ -165,13 +165,14 @@ fun InvoiceDetailScreen(invoiceId: String, onBack: () -> Unit, onEdit: () -> Uni
                         AmountField(
                             paymentAmount,
                             { paymentAmount = it },
-                            "Amount (${Money.format(invoice.remaining)} left)",
+                            "Amount",
                             Modifier.fillMaxWidth(),
                             isError = invalidAmount,
+                            // What is left goes here rather than in the label, which cuts it off at large font sizes.
                             supportingText = when {
                                 invalidAmount -> "Enter at most ${Money.format(invoice.remaining)}"
-                                paymentAmount.isBlank() -> "Leave empty to pay everything that is left"
-                                else -> null
+                                paymentAmount.isBlank() -> "${Money.format(invoice.remaining)} left. Leave empty to pay all of it."
+                                else -> "${Money.format(invoice.remaining)} left"
                             },
                         )
                         Spacer(Modifier.height(4.dp))

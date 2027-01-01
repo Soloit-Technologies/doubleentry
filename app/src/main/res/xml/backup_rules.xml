@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Android 11 and older; keep in step with data_extraction_rules.xml, which explains the choices. -->
 <full-backup-content>
-    <exclude domain="sharedpref" path="supabase_tokens.xml" />
-    <exclude domain="sharedpref" path="supabase_sync.xml" />
+    <include domain="database" path="." />
+    <include domain="sharedpref" path="appearance.xml" />
+    <include domain="sharedpref" path="device.xml" />
+    <include domain="sharedpref" path="statementImport.xml" />
 </full-backup-content>

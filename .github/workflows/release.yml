@@ -2,7 +2,8 @@ name: Release
 
 # Builds the signed Google Play bundle (.aab) when a version tag (v2.0.0, …) is pushed.
 #
-# Cloud backup is left out of release builds unless these repository variables are set:
+# Cloud backup is left out of release builds unless these variables of the `play-release`
+# environment (or of the repository) are set:
 #   variable CLOUD_SYNC_ENABLED   true
 #   variable SUPABASE_URL         https://<project-ref>.supabase.co
 #   variable SUPABASE_ANON_KEY    the project's anon (publishable) key; it is public by design
